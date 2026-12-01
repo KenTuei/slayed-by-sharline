@@ -1,0 +1,521 @@
+# Slayed By Sharline — Frontend Development Blueprint
+
+## 1. Brand and Product
+
+Slayed By Sharline is a modern online fashion boutique based in Nairobi, Kenya.
+
+The business sells only:
+- Women's shoes
+- Men's shoes
+- Unisex sporty footwear
+- Handbags
+
+Do not present the storefront as a women's-shoes-only business. Do not introduce clothing or unrelated fashion categories.
+
+The brand positioning is premium but affordable.
+
+The frontend must communicate elegance, confidence, fashion, quality and convenience.
+
+The initial target market is Nairobi, Kenya.
+
+The website must support mobile, tablet and desktop screens.
+
+## 2. Technology Stack
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS v4
+- ESLint
+- React Router for navigation
+- Lucide React for icons
+
+Use reusable components and a feature-oriented folder structure.
+
+Keep API communication in dedicated service modules.
+
+Use environment variables for backend API URLs.
+
+Do not hardcode production API URLs.
+
+## 3. Visual Identity
+
+Design direction:
+- Premium fashion editorial aesthetic.
+- Clean layouts with generous whitespace.
+- Elegant typography.
+- Large, high-quality product images.
+- Consistent spacing and alignment.
+- Subtle transitions and animations.
+- Professional and accessible user interface.
+
+Suggested colour palette:
+
+- Warm cream: #F8F5F0
+- Soft beige: #E9DED2
+- Deep charcoal: #222222
+- Muted brown: #8B6F5A
+- White: #FFFFFF
+- Accent colour: selected carefully to complement the brand.
+
+These are initial design suggestions and should be implemented through reusable design tokens.
+
+Typography should combine an elegant display typeface for headings with a clean sans-serif for body text.
+
+Avoid excessive gradients, excessive rounded cards and unnecessary decorative elements.
+
+## 4. Public Storefront
+
+### Homepage
+
+Include:
+- Announcement bar.
+- Main navigation with clear access to Women's Shoes, Men's Shoes, Sporty & Unisex and Handbags.
+- Brand logo/name.
+- Search.
+- Account and shopping cart icons.
+- Hero section with strong fashion photography.
+- Featured collections and curated shoe-and-handbag combinations.
+- New arrivals.
+- Popular products.
+- Promotional sections.
+- Brand story.
+- Customer testimonials where available.
+- Newsletter or contact section.
+- Footer with policies and social links.
+
+The homepage should immediately communicate what the business sells.
+
+### Shop Page
+
+Include:
+- Product grid.
+- Category navigation for women's shoes, men's shoes, sporty/unisex footwear and handbags.
+- Search.
+- Sorting.
+- Price filtering.
+- Audience/category filtering.
+- Shoe size filtering.
+- Colour filtering.
+- Style filtering.
+- Product availability.
+- Responsive mobile filters.
+
+### Category Pages
+
+Separate collections for:
+- Women's shoes
+- Men's shoes
+- Unisex sporty footwear
+- Handbags
+
+Each category should have relevant filters. Shoes should expose applicable size, colour, style and availability options. Unisex products must communicate sizing clearly, including the sizing convention used.
+
+### Product Details
+
+Include:
+- Multiple product images.
+- Product name.
+- Price in KES.
+- Audience/category: women's, men's or unisex where applicable.
+- Product description.
+- Available sizes where applicable.
+- Available colours.
+- Stock availability.
+- Quantity selector.
+- Add-to-cart button.
+- Wishlist action.
+- Delivery information.
+- Related products.
+
+Never display unavailable variants as available.
+
+## 5. Shopping and Checkout
+
+### Shopping Cart
+
+Include:
+- Product images.
+- Product name.
+- Selected size and colour.
+- Quantity.
+- Unit price.
+- Subtotal.
+- Remove item.
+- Update quantity.
+- Order summary.
+
+### Checkout
+
+Include:
+- Customer contact information.
+- Nairobi delivery address.
+- Estate and area.
+- Building or landmark.
+- Phone number.
+- Delivery fee.
+- Payment method.
+- Order summary.
+- Order confirmation.
+
+The frontend must clearly distinguish pending payments from confirmed payments.
+
+Do not claim payment success until the backend confirms it.
+
+## 6. Authentication
+
+Pages:
+- Login.
+- Registration.
+- Forgot password.
+- Reset password.
+
+Provide clear form validation and error messages.
+
+Protect authenticated routes and respect backend role permissions.
+
+Never rely on frontend role checks alone for security.
+
+## 7. Customer Dashboard
+
+Pages:
+- Dashboard overview.
+- My orders.
+- Order details.
+- Order tracking.
+- My profile.
+- Delivery addresses.
+- Payment history.
+- Wishlist.
+- Product reviews.
+
+Use a simple and intuitive customer layout.
+
+## 8. Super Admin Dashboard
+
+Pages:
+- Overview.
+- Products.
+- Add/Edit Product.
+- Categories.
+- Inventory.
+- Orders.
+- Customers.
+- Payments.
+- Deliveries.
+- Discounts.
+- Reports.
+- Staff management.
+
+Dashboard overview should display meaningful business statistics.
+
+Do not fabricate real business data. Use clearly labelled development mock data until APIs are available.
+
+## 9. Operations Dashboard
+
+Pages:
+- Overview.
+- Incoming orders.
+- Order processing.
+- Ready for dispatch.
+- Out for delivery.
+- Delivered orders.
+- Returns and exchanges.
+
+Provide efficient workflows for staff handling daily orders.
+
+## 10. Frontend Architecture
+
+Use a maintainable structure similar to:
+
+src/
+├── assets/
+├── components/
+│   ├── common/
+│   ├── layout/
+│   ├── navigation/
+│   ├── products/
+│   └── forms/
+├── features/
+│   ├── auth/
+│   ├── products/
+│   ├── cart/
+│   ├── orders/
+│   ├── customer/
+│   ├── admin/
+│   └── operations/
+├── layouts/
+├── pages/
+│   ├── storefront/
+│   ├── customer/
+│   ├── admin/
+│   └── operations/
+├── routes/
+├── services/
+├── hooks/
+├── types/
+├── utils/
+├── App.tsx
+└── main.tsx
+
+The exact structure may be adjusted when justified.
+
+## 11. Frontend Engineering Standards
+
+- Use TypeScript strictly.
+- Avoid unnecessary use of `any`.
+- Build reusable components.
+- Use semantic HTML.
+- Ensure accessibility.
+- Implement responsive layouts.
+- Handle loading, empty and error states.
+- Keep components focused and maintainable.
+- Avoid duplicated logic.
+- Use consistent naming conventions.
+- Keep API calls outside presentation components.
+- Do not expose secrets in frontend code.
+- Test important user interactions.
+- Do not create unnecessary dependencies.
+
+## 12. Development Phases
+
+Phase 1:
+- Design system.
+- Global styles.
+- Routing.
+- Shared layouts.
+- Navigation.
+
+Phase 2:
+- Homepage.
+- Product catalogue.
+- Category pages.
+- Product details.
+
+Phase 3:
+- Cart.
+- Checkout.
+- Authentication.
+
+Phase 4:
+- Customer dashboard.
+
+Phase 5:
+- Super Admin dashboard.
+
+Phase 6:
+- Operations dashboard.
+
+Phase 7:
+- Backend integration.
+- Payments.
+- Order tracking.
+- Notifications.
+
+Phase 8:
+- Responsive testing.
+- Accessibility.
+- Performance optimisation.
+- Production preparation.
+
+## 13. Motion & Interaction Design Direction
+
+### Overall motion philosophy
+
+Slayed By Sharline should have an immersive, modern fashion-editorial experience.
+
+Motion should feel:
+- Elegant and fluid.
+- Premium and refined.
+- Natural rather than excessive.
+- Purposeful and connected to visual storytelling.
+- Consistent with the soft-luxury brand identity.
+
+Do not apply generic animations to every element.
+
+### Preferred animation technologies
+
+The preferred direction is:
+- GSAP for advanced animation.
+- GSAP ScrollTrigger for scroll-driven storytelling.
+- CSS transitions for lightweight interactions.
+- Three.js or React Three Fiber only when a genuinely useful 3D experience is identified.
+
+Do not install these dependencies yet.
+
+### Motion opportunities
+
+**Homepage hero**
+- Elegant image reveals.
+- Smooth headline and CTA entrances.
+- Subtle movement within campaign photography.
+
+**Scrolling experience**
+- Scroll-triggered section reveals.
+- Smooth transitions between editorial sections.
+- Carefully controlled image movement and layering.
+
+**Product presentation**
+- Refined image transitions.
+- Subtle hover effects.
+- Product image changes where alternative images are available.
+
+**Curated combinations**
+- Coordinated shoe and handbag image reveals.
+- Elegant transitions between individual products and complete combinations.
+- Distinctive presentation for combo offers.
+
+**Navigation and shopping**
+- Smooth mobile navigation drawer.
+- Refined dropdown transitions.
+- Feedback when adding products to the shopping bag.
+- Clear loading and interaction states.
+
+### Performance and accessibility
+
+- Respect `prefers-reduced-motion`.
+- Avoid unnecessary animation on mobile.
+- Prevent layout shifts.
+- Keep scrolling smooth.
+- Clean up GSAP timelines and ScrollTriggers when components unmount.
+- Ensure animations never prevent users from accessing content or completing purchases.
+
+### Creative inspiration
+
+The following websites are being explored for inspiration:
+- More Kollektion
+- Step In Style Kenya
+- City Walk Africa
+
+Additional references, screenshots and recordings will be reviewed as research continues.
+
+Treat these websites as inspiration, not templates to copy.
+
+## 14. GPS Delivery Location & Distance Functionality
+
+### Overall objective
+
+Customers should eventually be able to provide their delivery location using their device's GPS when placing an order.
+
+The system should use the captured location to help calculate the distance between the customer's delivery location and the dispatch location.
+
+This future functionality should support:
+- Delivery distance estimation.
+- Delivery fee calculation.
+- Delivery eligibility checks.
+- Better delivery planning.
+- Operations order management.
+
+### Customer checkout experience
+
+During checkout, customers should be able to:
+- Enter their delivery address manually.
+- Optionally use a button such as "Use my current location".
+- Grant permission for the browser to access their device location.
+- Capture latitude and longitude.
+- See a confirmation that their location was captured successfully.
+- Correct or update their delivery address.
+
+GPS sharing must be optional. Customers must remain able to complete delivery details manually if they decline location permission.
+
+### No map interface
+
+The customer storefront and dashboards must not include interactive maps or map displays as part of this feature.
+
+Do not introduce:
+- Google Maps visual interfaces.
+- Mapbox visual interfaces.
+- Interactive map pins.
+- Map-based delivery dashboards.
+- Map widgets.
+
+The intended experience is a simple address form with optional GPS capture.
+
+The system can store coordinates and calculate distances in the background without displaying a map.
+
+### Distance calculation
+
+The system should calculate the distance between:
+- The customer's confirmed delivery coordinates.
+- The configured dispatch location coordinates.
+
+The system should distinguish between:
+- Straight-line distance calculated from GPS coordinates.
+- Road distance calculated using a routing service, if it is later determined to be necessary.
+
+Do not assume straight-line distance is equivalent to actual rider travel distance.
+
+Straight-line distance may initially be investigated as a basic estimate. Road-distance functionality must be evaluated separately.
+
+Do not choose a paid location provider or install a mapping dependency without discussion.
+
+### Delivery pricing and eligibility
+
+The future system should support configurable delivery rules, including:
+- Delivery zones.
+- Distance-based delivery charges.
+- Minimum and maximum delivery distances.
+- Locations currently served.
+- Special delivery arrangements.
+
+Delivery charges must be calculated and validated by the backend, not trusted from frontend calculations alone.
+
+Do not invent final delivery prices or zones. These must be agreed upon separately.
+
+### Operations dashboard
+
+Operations staff should eventually be able to see:
+- Customer delivery address.
+- Captured delivery coordinates where available.
+- Estimated distance from the configured dispatch location.
+- Delivery zone or eligibility status.
+- Delivery fee.
+- Delivery status.
+
+Coordinates must only be accessible to authorised staff who need them to fulfil deliveries.
+
+### Privacy and reliability
+
+- Request GPS permission only when the customer chooses to share their location.
+- Do not continuously track customers.
+- Do not collect location in the background.
+- Allow manual address entry.
+- Validate coordinates.
+- Handle denied permissions and unavailable GPS gracefully.
+- Protect delivery coordinates as personal information.
+- Store only the location information necessary to fulfil orders.
+- Do not expose customer coordinates publicly.
+
+### Technical considerations
+
+The browser Geolocation API may be considered for capturing coordinates after customer permission.
+
+The backend will be responsible for:
+- Validating coordinates.
+- Storing delivery location data.
+- Calculating or validating distance.
+- Applying delivery eligibility and pricing rules.
+
+The implementation must remain compatible with the existing React, TypeScript and Spring Boot architecture.
+
+Do not implement this functionality yet.
+
+## 15. Important Instructions
+
+Build incrementally.
+
+Do not generate the entire frontend in one response.
+
+Inspect existing files before editing.
+
+Do not overwrite working configurations without inspecting them.
+
+Do not invent backend endpoints. Coordinate with the backend implementation.
+
+Use mock data only when clearly identified as temporary.
+
+Maintain one consistent design system across all interfaces.
+
+Prioritise the customer shopping experience before building complex dashboard functionality.
+
+Explain architectural decisions and wait for approval before major changes.

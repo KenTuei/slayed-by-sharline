@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cream: #f7f2e9;
+  --color-beige: #e9ddcc;
+  --color-sand: #c6ad91;
+  --color-mocha: #806750;
+  --color-brown: #49372b;
+  --color-charcoal: #222222;
+  --color-success: #3f6b54;
+  --color-warning: #9b6b2f;
+  --color-error: #9b3a32;
+
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --spacing-page-x: clamp(1rem, 4vw, 4.5rem);
+  --container-boutique: 90rem;
+
+  --radius-soft: 0.375rem;
+  --shadow-soft: 0 0.75rem 2.5rem rgb(73 55 43 / 0.08);
+}
+
+:root {
+  font-family: var(--font-sans);
+  color: var(--color-brown);
+  background: var(--color-cream);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--color-cream);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  color: #fff;
+  background: var(--color-brown);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-mocha);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
