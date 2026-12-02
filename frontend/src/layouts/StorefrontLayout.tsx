@@ -1,13 +1,15 @@
-import { Outlet } from 'react-router-dom'
+import { Outlet, useLocation } from 'react-router-dom'
 import { StorefrontFooter } from '../components/layout/StorefrontFooter'
 import { AnnouncementBar } from '../components/navigation/AnnouncementBar'
 import { StorefrontHeader } from '../components/navigation/StorefrontHeader'
 
 export function StorefrontLayout() {
+  const { pathname } = useLocation()
+
   return (
     <div className="min-h-screen bg-cream text-brown">
       <AnnouncementBar />
-      <StorefrontHeader />
+      <StorefrontHeader overlay={pathname === '/'} />
       <main id="main-content">
         <Outlet />
       </main>

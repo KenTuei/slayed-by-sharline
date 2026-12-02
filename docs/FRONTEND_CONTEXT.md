@@ -12,6 +12,8 @@ The business sells only:
 
 Do not present the storefront as a women's-shoes-only business. Do not introduce clothing or unrelated fashion categories.
 
+The regular product catalogue remains limited to these four categories. Personal Orders is a separate enquiry service for items outside the catalogue, not an expansion of the products, category pages or product filters.
+
 The brand positioning is premium but affordable.
 
 The frontend must communicate elegance, confidence, fashion, quality and convenience.
@@ -70,7 +72,7 @@ Avoid excessive gradients, excessive rounded cards and unnecessary decorative el
 
 Include:
 - Announcement bar.
-- Main navigation with clear access to Women's Shoes, Men's Shoes, Sporty & Unisex and Handbags.
+- Main navigation with clear access to Women's Shoes, Men's Shoes, Sporty Footwear and Handbags, plus a separate Personal Orders service link. Keep Personal Orders visually and semantically distinct from product-category links; do not treat it as a catalogue category.
 - Brand logo/name.
 - Search.
 - Account and shopping cart icons.
@@ -85,6 +87,25 @@ Include:
 - Footer with policies and social links.
 
 The homepage should immediately communicate what the business sells.
+
+### Personal Orders — Separate Enquiry Service
+
+Personal Orders lets customers request items outside the regular shoes-and-handbags catalogue. It is a service enquiry, not a new product category, product listing or checkout flow.
+
+Provide a dedicated request form with:
+- Full name.
+- Phone number (required).
+- Email address.
+- Description of the requested item.
+- Optional reference image or product URL.
+
+On submission, the request must notify the admin through the admin dashboard and send an email notification to the business. The admin reviews the enquiry and contacts the customer by phone or email.
+
+Make clear that submitting a request does not confirm a purchase. Pricing, availability, sourcing, shipping and delivery must be discussed and confirmed with the customer. Sharline personally arranges sourcing and shipping, then coordinates delivery after the item arrives. Initial delivery operations remain focused within Nairobi; possible expansion is for later discussion.
+
+Do not display Personal Orders in shop-by-category cards, catalogue filters or category pages. Do not invent prices, availability, sourcing commitments, shipping terms or delivery times.
+
+The customer-facing navigation and request form are implemented as a frontend prototype with client-side validation and a mock confirmation. Submissions are not saved or sent. Backend submission, admin request review and business email notification remain planned and are not implemented.
 
 ### Shop Page
 
@@ -200,6 +221,7 @@ Pages:
 - Categories.
 - Inventory.
 - Orders.
+- Personal Orders requests: review enquiries and access customer contact details for follow-up.
 - Customers.
 - Payments.
 - Deliveries.
@@ -241,6 +263,7 @@ src/
 │   ├── products/
 │   ├── cart/
 │   ├── orders/
+│   ├── personal-orders/
 │   ├── customer/
 │   ├── admin/
 │   └── operations/
@@ -317,6 +340,8 @@ Phase 8:
 - Accessibility.
 - Performance optimisation.
 - Production preparation.
+
+Personal Orders is an agreed planned feature spanning the storefront request form, admin review and business email notification. Its implementation phase and sequencing have not yet been assigned; keep the existing phase plan intact until they are agreed. Enquiries must remain distinct from catalogue products and confirmed orders.
 
 ## 13. Motion & Interaction Design Direction
 

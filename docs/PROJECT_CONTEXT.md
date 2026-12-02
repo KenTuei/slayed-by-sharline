@@ -51,6 +51,22 @@ Brand positioning:
 
 Do not prioritise China import management, supplier management or international shipping in the initial development scope. These can be considered in future versions.
 
+### Personal Orders — Separate Enquiry Service
+
+Personal Orders is a separate service for customers requesting items outside the regular catalogue. It does not expand the catalogue, which remains limited to women's shoes, men's shoes, unisex sporty footwear and handbags.
+
+- Provide a separate Personal Orders link in the main storefront navigation; do not present it as a product category or include it in catalogue filters.
+- The request form collects the customer's full name, phone number, email address and a description of the requested item. Phone number is required. Customers may optionally provide a reference image or product URL.
+- Submitting the form creates an enquiry, not an order or confirmed purchase.
+- Pricing, availability, sourcing, shipping and delivery must be discussed with and confirmed by the customer before any purchase is agreed.
+- Sharline personally arranges sourcing and shipping, then coordinates delivery once the item arrives.
+- Initial delivery operations remain focused within Nairobi. Any expansion must be discussed separately.
+- Notify the admin through the admin dashboard and send an email notification to the business when a request is submitted. The admin reviews requests and contacts customers by phone or email.
+
+Do not imply that an enquiry confirms availability, price, purchase, shipping or delivery. Request records must remain distinct from catalogue products and confirmed orders. The implementation sequence and any detailed request lifecycle remain to be planned.
+
+Current frontend status: the Personal Orders navigation link and request form are implemented with client-side validation and a mock confirmation. Submissions are not saved or sent. The backend API, admin request management and business email notification remain unimplemented.
+
 ## 3. Technology Stack
 
 Frontend:
@@ -94,6 +110,7 @@ Accessible to everyone, including visitors who do not have accounts.
 
 Features:
 - Homepage
+- Separate Personal Orders service link and enquiry form; this is not a product category
 - Product catalogue
 - Product categories
 - Product search
@@ -120,6 +137,7 @@ Features:
 - Pricing management
 - Inventory management
 - Order management
+- Personal Orders enquiry review and customer follow-up
 - Customer management
 - Payment monitoring
 - Delivery management
@@ -241,6 +259,8 @@ Do not store multiple unrelated product variants in a single unstructured field.
 Use appropriate decimal precision for monetary values.
 
 The currency for the initial Kenyan market is KES.
+
+Personal Orders enquiries, if implemented, must be represented separately from Products and Orders. The request record and its lifecycle remain future design work; an enquiry must not be treated as a confirmed purchase.
 
 ## 7. Order and Delivery Workflow
 
@@ -406,6 +426,8 @@ Phase 8: Testing and deployment
 - Security checks.
 - Production configuration.
 - Deployment.
+
+Personal Orders is an agreed, planned cross-cutting feature requiring a storefront enquiry flow, admin review and business email notification. Its implementation phase and sequencing have not yet been assigned. Preserve the existing roadmap until that sequencing is agreed; do not model an enquiry as a catalogue item or order.
 
 ## 12. Important Development Rules
 
