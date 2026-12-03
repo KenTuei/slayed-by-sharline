@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import {
   CatalogueApiError,
@@ -8,7 +9,9 @@ import {
 } from '../services/catalogue'
 import type {
   CategoryResponse,
+  ProductFilters,
   ProductSummaryResponse,
+  PageResponse,
 } from '../services/catalogue'
 
 type CatalogueState =
@@ -19,8 +22,16 @@ type CatalogueState =
       status: 'success'
       categories: CategoryResponse[]
       category: CategoryResponse | null
-      products: ProductSummaryResponse[]
+      products: PageResponse<ProductSummaryResponse>
     }
+
+function formatKes(amount: number) {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 2,
+  }).format(amount)
+}
 
 function ProductCard({ product }: { product: ProductSummaryResponse }) {
   const availability = [
@@ -30,52 +41,62 @@ function ProductCard({ product }: { product: ProductSummaryResponse }) {
 
   return (
     <article className="min-w-0">
-      <div className="relative aspect-[4/5] overflow-hidden bg-beige">
-        {product.primaryImage ? (
-          <img
-            src={product.primaryImage.location}
-            alt={product.primaryImage.altText}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
-            Product image coming soon
-          </div>
-        )}
-      </div>
-      <div className="pt-4">
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-mocha">
-          {product.category.name}
-        </p>
-        <h2 className="mt-1 font-display text-xl leading-snug text-brown">
-          {product.name}
-        </h2>
-        <p className="mt-2 text-sm font-semibold text-brown">
-          From{' '}
-          {new Intl.NumberFormat('en-KE', {
-            style: 'currency',
-            currency: 'KES',
-            maximumFractionDigits: 2,
-          }).format(product.priceFromKes)}
-        </p>
-        <p className="mt-2 text-xs leading-5 text-mocha">
-          {availability.length > 0
-            ? availability.join(' · ')
-            : 'Currently unavailable'}
-        </p>
-      </div>
+      <Link
+        to={`/products/${product.slug}`}
+        className="group block focus-visible:outline-offset-4"
+      >
+        <div className="relative aspect-[4/5] overflow-hidden bg-beige">
+          {product.primaryImage ? (
+            <img
+              src={product.primaryImage.location}
+              alt={product.primaryImage.altText}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
+              Product image coming soon
+            </div>
+          )}
+        </div>
+        <div className="pt-4">
+          <p className="text-xs font-medium uppercase tracking-[0.14em] text-mocha">
+            {product.category.name}
+          </p>
+          <h2 className="mt-1 font-display text-xl leading-snug text-brown">
+            {product.name}
+          </h2>
+          <p className="mt-2 text-sm font-semibold text-brown">
+            From {formatKes(product.priceFromKes)}
+          </p>
+        </div>
+      </Link>
+      <p className="mt-2 text-xs leading-5 text-mocha">
+        {availability.length > 0
+          ? availability.join(' · ')
+          : 'Currently unavailable'}
+      </p>
     </article>
   )
 }
 
 function CatalogueListing({
   categorySlug,
+  mode,
+  filters,
   onRetry,
+  onPageChange,
+  pageQuery,
+  onFiltersSubmit,
 }: {
   categorySlug: string | undefined
+  mode: 'shop' | 'search' | 'new-arrivals'
+  filters: ProductFilters
   onRetry: () => void
+  onPageChange: (page: number) => void
+  pageQuery: string
+  onFiltersSubmit: (event: FormEvent<HTMLFormElement>) => void
 }) {
   const [state, setState] = useState<CatalogueState>({ status: 'loading' })
 
@@ -93,7 +114,11 @@ function CatalogueListing({
           return
         }
 
-        const products = await getProducts(categorySlug, controller.signal)
+        const products = await getProducts(
+          categorySlug,
+          filters,
+          controller.signal,
+        )
         if (controller.signal.aborted) {
           return
         }
@@ -121,14 +146,25 @@ function CatalogueListing({
 
     void loadCatalogue()
     return () => controller.abort()
-  }, [categorySlug])
+  }, [categorySlug, filters, pageQuery])
 
   const heading =
-    state.status === 'success' && state.category
-      ? state.category.name
+    mode === 'search'
+      ? 'Search the collection'
+      : mode === 'new-arrivals'
+        ? 'New arrivals'
+        : state.status === 'success' && state.category
+          ? state.category.name
+          : categorySlug
+            ? 'Explore the collection'
+            : 'Shop shoes & handbags'
+
+  const listPath =
+    mode === 'search'
+      ? '/search'
       : categorySlug
-        ? 'Explore the collection'
-        : 'Shop shoes & handbags'
+        ? `/shop/${categorySlug}`
+        : '/shop'
 
   return (
     <section className="py-12 sm:py-16" aria-labelledby="catalogue-heading">
@@ -150,7 +186,7 @@ function CatalogueListing({
           </p>
         </header>
 
-        {state.status === 'success' && (
+        {state.status === 'success' && mode === 'shop' && (
           <nav
             aria-label="Product categories"
             className="mb-8 flex flex-wrap gap-2 border-b border-sand/50 pb-6"
@@ -181,6 +217,108 @@ function CatalogueListing({
               </Link>
             ))}
           </nav>
+        )}
+
+        {mode !== 'new-arrivals' && (
+          <form
+            key={pageQuery}
+            onSubmit={onFiltersSubmit}
+            className="mb-9 grid gap-3 border-b border-sand/50 pb-8 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <label className="text-xs font-medium text-mocha">
+              Search
+              <input
+                type="search"
+                name="search"
+                defaultValue={filters.search}
+                placeholder="Search shoes and handbags"
+                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60"
+              />
+            </label>
+            <label className="text-xs font-medium text-mocha">
+              Size
+              <input
+                type="text"
+                name="variantSize"
+                defaultValue={filters.size}
+                placeholder="Enter size"
+                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60"
+              />
+            </label>
+            <label className="text-xs font-medium text-mocha">
+              Colour
+              <input
+                type="text"
+                name="color"
+                defaultValue={filters.color}
+                placeholder="Enter colour"
+                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60"
+              />
+            </label>
+            <label className="text-xs font-medium text-mocha">
+              Availability
+              <select
+                name="availability"
+                defaultValue={filters.availability ?? ''}
+                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
+              >
+                <option value="">All availability</option>
+                <option value="ready-stock">Ready stock</option>
+                <option value="preorder">Pre-order available</option>
+                <option value="unavailable">Currently unavailable</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium text-mocha">
+              Minimum price (KES)
+              <input
+                type="number"
+                name="minPrice"
+                min="0"
+                step="1"
+                defaultValue={filters.minPrice}
+                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
+              />
+            </label>
+            <label className="text-xs font-medium text-mocha">
+              Maximum price (KES)
+              <input
+                type="number"
+                name="maxPrice"
+                min="0"
+                step="1"
+                defaultValue={filters.maxPrice}
+                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
+              />
+            </label>
+            <label className="text-xs font-medium text-mocha">
+              Sort by
+              <select
+                name="sort"
+                defaultValue={filters.sort ?? 'newest'}
+                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
+              >
+                <option value="newest">Newest</option>
+                <option value="price-asc">Price: low to high</option>
+                <option value="price-desc">Price: high to low</option>
+                <option value="name-asc">Name: A to Z</option>
+              </select>
+            </label>
+            <div className="flex items-end gap-3">
+              <input type="hidden" name="page" value="0" />
+              <button
+                type="submit"
+                className="min-h-11 rounded-full bg-brown px-5 text-sm font-semibold text-cream transition-colors hover:bg-mocha"
+              >
+                Apply filters
+              </button>
+              <Link
+                to={listPath}
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-brown underline decoration-sand underline-offset-4 hover:text-mocha"
+              >
+                Clear
+              </Link>
+            </div>
+          </form>
         )}
 
         {state.status === 'loading' && (
@@ -222,39 +360,127 @@ function CatalogueListing({
           </div>
         )}
 
-        {state.status === 'success' && state.products.length === 0 && (
+        {state.status === 'success' && state.products.content.length === 0 && (
           <div className="border-y border-sand/50 py-16 text-center sm:py-20">
             <h2 className="font-display text-2xl text-brown">
-              This collection is being prepared
+              {filters.search ||
+              filters.size ||
+              filters.color ||
+              filters.minPrice ||
+              filters.maxPrice ||
+              filters.availability
+                ? 'No products match these filters'
+                : 'This collection is being prepared'}
             </h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-mocha">
-              Approved products will appear here as soon as they are available.
-              Please check back soon.
+              {filters.search ||
+              filters.size ||
+              filters.color ||
+              filters.minPrice ||
+              filters.maxPrice ||
+              filters.availability
+                ? 'Try adjusting your search or filters to see more of the collection.'
+                : 'Approved products will appear here as soon as they are available. Please check back soon.'}
             </p>
           </div>
         )}
 
-        {state.status === 'success' && state.products.length > 0 && (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
-            {state.products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+        {state.status === 'success' && state.products.content.length > 0 && (
+          <>
+            <p className="mb-5 text-sm text-mocha">
+              {state.products.totalElements} product
+              {state.products.totalElements === 1 ? '' : 's'}
+            </p>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
+              {state.products.content.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+            {state.products.totalPages > 1 && (
+              <nav
+                aria-label="Product pages"
+                className="mt-10 flex items-center justify-center gap-5"
+              >
+                <button
+                  type="button"
+                  disabled={state.products.page === 0}
+                  onClick={() => onPageChange(state.products.page - 1)}
+                  className="min-h-11 px-4 text-sm font-semibold text-brown underline decoration-sand underline-offset-4 disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <span className="text-sm text-mocha">
+                  Page {state.products.page + 1} of {state.products.totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={state.products.page + 1 >= state.products.totalPages}
+                  onClick={() => onPageChange(state.products.page + 1)}
+                  className="min-h-11 px-4 text-sm font-semibold text-brown underline decoration-sand underline-offset-4 disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </nav>
+            )}
+          </>
         )}
       </PageContainer>
     </section>
   )
 }
 
-export function CataloguePage() {
+export function CataloguePage({
+  mode = 'shop',
+}: {
+  mode?: 'shop' | 'search' | 'new-arrivals'
+}) {
   const { categorySlug } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [retryCount, setRetryCount] = useState(0)
+  const pageQuery = searchParams.toString()
+  const filters = useMemo<ProductFilters>(() => {
+    const params = new URLSearchParams(pageQuery)
+    return {
+      search: params.get('search') ?? undefined,
+      size: params.get('variantSize') ?? undefined,
+      color: params.get('color') ?? undefined,
+      minPrice: params.get('minPrice') ?? undefined,
+      maxPrice: params.get('maxPrice') ?? undefined,
+      availability: params.get('availability') ?? undefined,
+      sort:
+        mode === 'new-arrivals'
+          ? 'newest'
+          : params.get('sort') ?? undefined,
+      page: params.get('page') ?? '0',
+    }
+  }, [mode, pageQuery])
+  const onFiltersSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const nextSearchParams = new URLSearchParams()
+    formData.forEach((value, key) => {
+      if (typeof value === 'string' && value.trim()) {
+        nextSearchParams.set(key, value.trim())
+      }
+    })
+    nextSearchParams.set('page', '0')
+    setSearchParams(nextSearchParams)
+  }
 
   return (
     <CatalogueListing
-      key={`${categorySlug ?? 'all'}-${retryCount}`}
+      key={`${categorySlug ?? mode}-${retryCount}-${pageQuery}`}
       categorySlug={categorySlug}
+      mode={mode}
+      filters={filters}
       onRetry={() => setRetryCount((count) => count + 1)}
+      pageQuery={pageQuery}
+      onFiltersSubmit={onFiltersSubmit}
+      onPageChange={(page) => {
+        const nextSearchParams = new URLSearchParams(searchParams)
+        nextSearchParams.set('page', String(page))
+        setSearchParams(nextSearchParams)
+      }}
     />
   )
 }

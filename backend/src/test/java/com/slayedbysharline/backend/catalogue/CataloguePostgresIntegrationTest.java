@@ -88,19 +88,27 @@ class CataloguePostgresIntegrationTest {
 		ProductVariant variant = productVariantRepository.save(new ProductVariant(
 			shoe,
 			"catalogue-test-" + testToken,
-			null,
-			null,
-			BigDecimal.ONE,
+			"40",
+			"Mocha",
+			new BigDecimal("1200.00"),
 			0,
 			true));
+		ProductVariant unavailableVariant = productVariantRepository.save(new ProductVariant(
+			shoe,
+			"catalogue-test-unavailable-" + testToken,
+			"41",
+			"Sand",
+			new BigDecimal("1700.00"),
+			0,
+			false));
 		productVariantRepository.save(new ProductVariant(
 			handbag,
 			"catalogue-test-handbag-" + testToken,
 			null,
 			null,
-			BigDecimal.ONE,
+			new BigDecimal("5000.00"),
 			0,
-			true));
+			false));
 		ProductImage image = productImageRepository.save(new ProductImage(
 			shoe,
 			"https://example.invalid/catalogue-test.png",
@@ -117,7 +125,8 @@ class CataloguePostgresIntegrationTest {
 
 		assertThat(productVariantRepository
 			.findAllByProduct_IdAndActiveTrueOrderBySkuAsc(shoe.getId()))
-			.containsExactly(variant);
+			.contains(variant, unavailableVariant)
+			.hasSize(2);
 		assertThat(productImageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(shoe.getId()))
 			.containsExactly(image);
 		assertThat(curatedCombinationRepository.findById(combination.getId()))
@@ -127,15 +136,68 @@ class CataloguePostgresIntegrationTest {
 
 		assertThat(catalogueQueryService.listProducts(
 				"womens-shoes",
+				null,
+				null,
+				null,
+				null,
+				null,
+				null,
+				"newest",
 				PageRequest.of(0, 20))
 			.content())
 			.extracting(ProductSummaryResponse::id)
 			.contains(shoe.getId());
 
+		assertThat(catalogueQueryService.listProducts(
+				"womens-shoes",
+				"test shoe",
+				"40",
+				"mocha",
+				new BigDecimal("1000.00"),
+				new BigDecimal("1500.00"),
+				"preorder",
+				"price-asc",
+				PageRequest.of(0, 20))
+			.content())
+			.extracting(ProductSummaryResponse::id)
+			.contains(shoe.getId());
+
+		assertThat(catalogueQueryService.listProducts(
+				"womens-shoes",
+				"test shoe",
+				"40",
+				"mocha",
+				new BigDecimal("1000.00"),
+				new BigDecimal("1500.00"),
+				"ready-stock",
+				"price-asc",
+				PageRequest.of(0, 20))
+			.content())
+			.extracting(ProductSummaryResponse::id)
+			.doesNotContain(shoe.getId());
+
+		assertThat(catalogueQueryService.listProducts(
+				"handbags",
+				null,
+				null,
+				null,
+				new BigDecimal("5000.00"),
+				new BigDecimal("5000.00"),
+				"unavailable",
+				"price-asc",
+				PageRequest.of(0, 20))
+			.content())
+			.extracting(ProductSummaryResponse::id)
+			.contains(handbag.getId())
+			.doesNotContain(shoe.getId());
+
 		ProductDetailResponse productDetail = catalogueQueryService.getProduct(shoe.getSlug());
-		assertThat(productDetail.variants()).hasSize(1);
-		assertThat(productDetail.variants().get(0).readyStockAvailable()).isFalse();
-		assertThat(productDetail.variants().get(0).preorderAvailable()).isTrue();
+		assertThat(productDetail.variants()).hasSize(2);
+		assertThat(productDetail.variants())
+			.anySatisfy(productVariant -> {
+				assertThat(productVariant.readyStockAvailable()).isFalse();
+				assertThat(productVariant.preorderAvailable()).isTrue();
+			});
 		assertThat(productDetail.images()).hasSize(1);
 
 		assertThat(catalogueQueryService.listCuratedCombinations())

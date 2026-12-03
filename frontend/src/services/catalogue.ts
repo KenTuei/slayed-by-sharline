@@ -22,7 +22,33 @@ export interface ProductSummaryResponse {
   preorderAvailable: boolean
 }
 
-interface PageResponse<T> {
+export interface ProductVariantResponse {
+  id: string
+  sku: string
+  sizeLabel: string | null
+  colorName: string | null
+  priceKes: number
+  readyStockAvailable: boolean
+  preorderAvailable: boolean
+}
+
+export interface ProductDetailResponse {
+  product: ProductSummaryResponse
+  description: string
+  images: ProductImageResponse[]
+  variants: ProductVariantResponse[]
+}
+
+export interface CuratedCombinationResponse {
+  id: string
+  title: string
+  description: string | null
+  displayOrder: number
+  shoe: ProductSummaryResponse
+  handbag: ProductSummaryResponse
+}
+
+export interface PageResponse<T> {
   content: T[]
   page: number
   size: number
@@ -30,10 +56,28 @@ interface PageResponse<T> {
   totalPages: number
 }
 
+export interface ProductFilters {
+  search?: string
+  size?: string
+  color?: string
+  minPrice?: string
+  maxPrice?: string
+  availability?: string
+  sort?: string
+  page?: string
+}
+
 export class CatalogueApiError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'CatalogueApiError'
+  }
+}
+
+export class CatalogueNotFoundError extends CatalogueApiError {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CatalogueNotFoundError'
   }
 }
 
@@ -57,9 +101,29 @@ async function getJson<T>(
   }
 
   if (!response.ok) {
-    throw new CatalogueApiError(
-      'We could not load the catalogue. Please try again.',
-    )
+    if (response.status === 404) {
+      throw new CatalogueNotFoundError(
+        'We could not find that product. It may have been removed from the collection.',
+      )
+    }
+
+    let message = 'We could not load the catalogue. Please try again.'
+    try {
+      const problem: unknown = await response.json()
+      if (typeof problem === 'object' && problem !== null) {
+        const detail = Reflect.get(problem, 'detail')
+        const responseMessage = Reflect.get(problem, 'message')
+        if (typeof detail === 'string') {
+          message = detail
+        } else if (typeof responseMessage === 'string') {
+          message = responseMessage
+        }
+      }
+    } catch {
+      message = 'We could not load the catalogue. Please try again.'
+    }
+
+    throw new CatalogueApiError(message)
   }
 
   try {
@@ -77,19 +141,50 @@ export function getCategories(
   return getJson('/api/categories', signal)
 }
 
-export async function getProducts(
+export function getProducts(
   categorySlug: string | undefined,
+  filters: ProductFilters,
   signal: AbortSignal,
-): Promise<ProductSummaryResponse[]> {
-  const query = new URLSearchParams({ page: '0', size: '20' })
+): Promise<PageResponse<ProductSummaryResponse>> {
+  const query = new URLSearchParams({
+    page: filters.page || '0',
+    size: '20',
+    sort: filters.sort || 'newest',
+  })
   if (categorySlug) {
     query.set('category', categorySlug)
   }
+  for (const key of [
+    'search',
+    'color',
+    'minPrice',
+    'maxPrice',
+    'availability',
+  ] as const) {
+    const value = filters[key]?.trim()
+    if (value) {
+      query.set(key, value)
+    }
+  }
+  if (filters.size?.trim()) {
+    query.set('variantSize', filters.size.trim())
+  }
 
-  const page = await getJson<PageResponse<ProductSummaryResponse>>(
+  return getJson<PageResponse<ProductSummaryResponse>>(
     `/api/products?${query.toString()}`,
     signal,
   )
+}
 
-  return page.content
+export function getProduct(
+  slug: string,
+  signal: AbortSignal,
+): Promise<ProductDetailResponse> {
+  return getJson(`/api/products/${encodeURIComponent(slug)}`, signal)
+}
+
+export function getCuratedCombinations(
+  signal: AbortSignal,
+): Promise<CuratedCombinationResponse[]> {
+  return getJson('/api/curated-combinations', signal)
 }

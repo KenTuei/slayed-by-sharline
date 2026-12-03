@@ -2,6 +2,7 @@ package com.slayedbysharline.backend.catalogue.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.UUID;
+import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,16 +60,73 @@ class CatalogueControllerTest {
 
 	@Test
 	void listsProductsWithCategoryAndDefaultPagination() throws Exception {
-		when(catalogueQueryService.listProducts(eq("handbags"), any(Pageable.class)))
+		when(catalogueQueryService.listProducts(
+				eq("handbags"),
+				isNull(),
+				isNull(),
+				isNull(),
+				isNull(),
+				isNull(),
+				isNull(),
+				eq("newest"),
+				any(Pageable.class)))
 			.thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
 
-		mockMvc.perform(get("/api/products").param("category", "handbags"))
+		mockMvc.perform(get("/api/products")
+				.param("category", "handbags")
+				.param("sort", "newest"))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.content").isArray())
 			.andExpect(jsonPath("$.page").value(0))
 			.andExpect(jsonPath("$.size").value(20));
 
-		verify(catalogueQueryService).listProducts(eq("handbags"), any(Pageable.class));
+		verify(catalogueQueryService).listProducts(
+			eq("handbags"),
+			isNull(),
+			isNull(),
+			isNull(),
+			isNull(),
+			isNull(),
+			isNull(),
+			eq("newest"),
+			any(Pageable.class));
+	}
+
+	@Test
+	void passesSearchAndProductFiltersToCatalogueService() throws Exception {
+		when(catalogueQueryService.listProducts(
+				eq("womens-shoes"),
+				eq("leather"),
+				eq("40"),
+				eq("mocha"),
+				eq(new BigDecimal("100")),
+				eq(new BigDecimal("5000")),
+				eq("ready-stock"),
+				eq("price-asc"),
+				any(Pageable.class)))
+			.thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+		mockMvc.perform(get("/api/products")
+				.param("category", "womens-shoes")
+				.param("search", "leather")
+				.param("variantSize", "40")
+				.param("color", "mocha")
+				.param("minPrice", "100")
+				.param("maxPrice", "5000")
+				.param("availability", "ready-stock")
+				.param("sort", "price-asc"))
+			.andExpect(status().isOk());
+
+		verify(catalogueQueryService).listProducts(
+			eq("womens-shoes"),
+			eq("leather"),
+			eq("40"),
+			eq("mocha"),
+			eq(new BigDecimal("100")),
+			eq(new BigDecimal("5000")),
+			eq("ready-stock"),
+			eq("price-asc"),
+			any(Pageable.class));
 	}
 
 	@Test

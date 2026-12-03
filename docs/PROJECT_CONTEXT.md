@@ -114,10 +114,10 @@ Features:
 - Separate Personal Orders service link and enquiry form; this is not a product category
 - Product catalogue
 - Product categories
-- Product search
-- Filtering by category, size, colour and price
+- Product search, sorting and filtering by category, size, colour, price and availability
 - Product details
 - Product image galleries
+- Curated shoe-and-handbag combinations
 - Shopping cart
 - Checkout
 - Customer registration and login
@@ -461,7 +461,9 @@ Frontend:
 - Homepage, shared storefront layout, category navigation and Personal Orders form are implemented.
 - Shop and category pages call the public catalogue APIs and provide loading, error and empty states.
 - The sporty-footwear route uses `/shop/sporty-footwear`; the previous `/shop/sporty-unisex` URL redirects to it.
-- The catalogue database currently contains categories but no real products. Product details, search, sorting and size/colour/price filters are not yet implemented in the storefront.
+- Shop and category pages support URL-backed search, sorting, pagination, and category, size, colour, price and availability filters.
+- Product-detail pages show API-provided product information, image galleries, and variant availability. Curated combinations have a dedicated API-backed page.
+- The catalogue database currently contains categories but no approved real products, so product and combination pages show their empty states unless data is added.
 
 Backend:
 - Spring Boot 4.2.0 / Java 21 Maven project initialized in `backend/`.
@@ -469,8 +471,10 @@ Backend:
 - PostgreSQL connectivity and Flyway migrations have been verified against PostgreSQL.
 - Personal Orders submissions are validated and persisted through `POST /api/personal-orders`.
 - The catalogue schema and four launch categories are managed by Flyway. Public read APIs provide categories, paginated product listings, product details and curated combinations.
-- Catalogue and Personal Orders integration tests have passed against PostgreSQL.
-- Catalogue APIs currently have no real product records to return. Product search and size, colour and price filtering are not implemented.
+- Public product-list APIs support search, sorting, pagination, and category, size, colour, price and availability filters. Controller and service tests cover request forwarding and invalid filter/sort inputs.
+- The complete backend test suite passes against PostgreSQL 17.12: 14 tests, no failures, errors or skips, including catalogue query and Personal Orders persistence integration tests. Flyway validated both migrations and confirmed schema version 2 is current.
+- Live HTTP checks confirmed Spring Boot health, all four categories and filtered product-list responses through the Vite development proxy to PostgreSQL.
+- Catalogue APIs currently have no approved real product records to return.
 - Admin request management, business email notifications and reference image uploads remain outstanding.
 
 Deployment:
@@ -479,4 +483,4 @@ Deployment:
 
 ## 14. Next Implementation Increment
 
-Continue Phase 2 using approved product information and photography; do not invent products, prices, sizes, colours or stock. Complete the public storefront by adding catalogue search and agreed filters, then product-detail and curated-combination pages backed by the existing APIs. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.
+Phase 2 storefront implementation and database/API integration verification are complete. The storefront remains empty until approved product information and photography are supplied; do not invent products, prices, sizes, colours or stock. The next roadmap phase is Phase 3: Authentication, users and customer accounts. Cart and checkout belong to Phase 4. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.

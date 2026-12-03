@@ -3,9 +3,11 @@ import { PlaceholderPage } from '../components/common/PlaceholderPage'
 import { DashboardLayout } from '../layouts/DashboardLayout'
 import { StorefrontLayout } from '../layouts/StorefrontLayout'
 import { CataloguePage } from '../pages/CataloguePage'
+import { CuratedCombinationsPage } from '../pages/CuratedCombinationsPage'
 import { HomePage } from '../pages/HomePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
+import { ProductDetailPage } from '../pages/ProductDetailPage'
 
 function StorefrontPlaceholder({
   title,
@@ -96,9 +98,10 @@ export function AppRouter() {
             element={<Navigate to="/shop/sporty-footwear" replace />}
           />
           <Route path="shop/:categorySlug" element={<CataloguePage />} />
-          <Route path="combos" element={<StorefrontPlaceholder title="Curated Combos" description="Complementary shoe-and-handbag combinations." />} />
-          <Route path="new-arrivals" element={<StorefrontPlaceholder title="New Arrivals" description="Recently added shoes and handbags." />} />
-          <Route path="search" element={<StorefrontPlaceholder title="Search" description="Search the Slayed By Sharline catalogue." />} />
+          <Route path="products/:slug" element={<ProductDetailPage />} />
+          <Route path="combos" element={<CuratedCombinationsPage />} />
+          <Route path="new-arrivals" element={<CataloguePage mode="new-arrivals" />} />
+          <Route path="search" element={<CataloguePage mode="search" />} />
           <Route path="cart" element={<StorefrontPlaceholder title="Shopping Bag" description="Shopping bag foundation." />} />
           <Route path="checkout" element={<StorefrontPlaceholder title="Checkout" description="Nairobi delivery checkout foundation." />} />
           <Route path="delivery" element={<StorefrontPlaceholder title="Delivery" description="Nairobi delivery information." />} />
