@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { RequireRole } from '../components/auth/RequireRole'
 import { PlaceholderPage } from '../components/common/PlaceholderPage'
 import { DashboardLayout } from '../layouts/DashboardLayout'
 import { StorefrontLayout } from '../layouts/StorefrontLayout'
+import { AuthPage } from '../pages/AuthPage'
 import { CataloguePage } from '../pages/CataloguePage'
 import { CuratedCombinationsPage } from '../pages/CuratedCombinationsPage'
 import { HomePage } from '../pages/HomePage'
@@ -23,70 +25,76 @@ export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route
-          path="/account"
-          element={
-            <DashboardLayout
-              title="My Account"
-              basePath="/account"
-              links={[
-                { label: 'Orders', to: '/account/orders' },
-                { label: 'Profile', to: '/account/profile' },
-                { label: 'Addresses', to: '/account/addresses' },
-                { label: 'Wishlist', to: '/account/wishlist' },
-              ]}
-            />
-          }
-        >
-          <Route index element={<PlaceholderPage title="Account Overview" description="Customer account overview." />} />
-          <Route path="orders" element={<PlaceholderPage title="My Orders" description="Customer order history." />} />
-          <Route path="profile" element={<PlaceholderPage title="Profile" description="Customer profile settings." />} />
-          <Route path="addresses" element={<PlaceholderPage title="Delivery Addresses" description="Customer delivery addresses." />} />
-          <Route path="wishlist" element={<PlaceholderPage title="Wishlist" description="Saved footwear and handbags." />} />
+        <Route element={<RequireRole roles={['CUSTOMER']} />}>
+          <Route
+            path="/account"
+            element={
+              <DashboardLayout
+                title="My Account"
+                basePath="/account"
+                links={[
+                  { label: 'Orders', to: '/account/orders' },
+                  { label: 'Profile', to: '/account/profile' },
+                  { label: 'Addresses', to: '/account/addresses' },
+                  { label: 'Wishlist', to: '/account/wishlist' },
+                ]}
+              />
+            }
+          >
+            <Route index element={<PlaceholderPage title="Account Overview" description="Customer account overview." />} />
+            <Route path="orders" element={<PlaceholderPage title="My Orders" description="Customer order history." />} />
+            <Route path="profile" element={<PlaceholderPage title="Profile" description="Customer profile settings." />} />
+            <Route path="addresses" element={<PlaceholderPage title="Delivery Addresses" description="Customer delivery addresses." />} />
+            <Route path="wishlist" element={<PlaceholderPage title="Wishlist" description="Saved footwear and handbags." />} />
+          </Route>
         </Route>
 
-        <Route
-          path="/admin"
-          element={
-            <DashboardLayout
-              title="Admin"
-              basePath="/admin"
-              links={[
-                { label: 'Products', to: '/admin/products' },
-                { label: 'Inventory', to: '/admin/inventory' },
-                { label: 'Orders', to: '/admin/orders' },
-                { label: 'Customers', to: '/admin/customers' },
-                { label: 'Reports', to: '/admin/reports' },
-              ]}
-            />
-          }
-        >
-          <Route index element={<PlaceholderPage title="Admin Overview" description="Business dashboard foundation." />} />
-          <Route path="products" element={<PlaceholderPage title="Products" description="Shoes and handbag product management." />} />
-          <Route path="inventory" element={<PlaceholderPage title="Inventory" description="Variant and stock management." />} />
-          <Route path="orders" element={<PlaceholderPage title="Orders" description="Administrative order management." />} />
-          <Route path="customers" element={<PlaceholderPage title="Customers" description="Customer account management." />} />
-          <Route path="reports" element={<PlaceholderPage title="Reports" description="Sales and business reporting." />} />
+        <Route element={<RequireRole roles={['ADMIN']} />}>
+          <Route
+            path="/admin"
+            element={
+              <DashboardLayout
+                title="Admin"
+                basePath="/admin"
+                links={[
+                  { label: 'Products', to: '/admin/products' },
+                  { label: 'Inventory', to: '/admin/inventory' },
+                  { label: 'Orders', to: '/admin/orders' },
+                  { label: 'Customers', to: '/admin/customers' },
+                  { label: 'Reports', to: '/admin/reports' },
+                ]}
+              />
+            }
+          >
+            <Route index element={<PlaceholderPage title="Admin Overview" description="Business dashboard foundation." />} />
+            <Route path="products" element={<PlaceholderPage title="Products" description="Shoes and handbag product management." />} />
+            <Route path="inventory" element={<PlaceholderPage title="Inventory" description="Variant and stock management." />} />
+            <Route path="orders" element={<PlaceholderPage title="Orders" description="Administrative order management." />} />
+            <Route path="customers" element={<PlaceholderPage title="Customers" description="Customer account management." />} />
+            <Route path="reports" element={<PlaceholderPage title="Reports" description="Sales and business reporting." />} />
+          </Route>
         </Route>
 
-        <Route
-          path="/operations"
-          element={
-            <DashboardLayout
-              title="Operations"
-              basePath="/operations"
-              links={[
-                { label: 'Incoming Orders', to: '/operations/orders' },
-                { label: 'Dispatch', to: '/operations/dispatch' },
-                { label: 'Returns', to: '/operations/returns' },
-              ]}
-            />
-          }
-        >
-          <Route index element={<PlaceholderPage title="Operations Overview" description="Daily fulfilment dashboard foundation." />} />
-          <Route path="orders" element={<PlaceholderPage title="Incoming Orders" description="Prepare and process customer orders." />} />
-          <Route path="dispatch" element={<PlaceholderPage title="Dispatch" description="Ready-for-dispatch and delivery workflow." />} />
-          <Route path="returns" element={<PlaceholderPage title="Returns & Exchanges" description="Operations returns and exchange handling." />} />
+        <Route element={<RequireRole roles={['OPERATIONS', 'ADMIN']} />}>
+          <Route
+            path="/operations"
+            element={
+              <DashboardLayout
+                title="Operations"
+                basePath="/operations"
+                links={[
+                  { label: 'Incoming Orders', to: '/operations/orders' },
+                  { label: 'Dispatch', to: '/operations/dispatch' },
+                  { label: 'Returns', to: '/operations/returns' },
+                ]}
+              />
+            }
+          >
+            <Route index element={<PlaceholderPage title="Operations Overview" description="Daily fulfilment dashboard foundation." />} />
+            <Route path="orders" element={<PlaceholderPage title="Incoming Orders" description="Prepare and process customer orders." />} />
+            <Route path="dispatch" element={<PlaceholderPage title="Dispatch" description="Ready-for-dispatch and delivery workflow." />} />
+            <Route path="returns" element={<PlaceholderPage title="Returns & Exchanges" description="Operations returns and exchange handling." />} />
+          </Route>
         </Route>
 
         <Route element={<StorefrontLayout />}>
@@ -108,8 +116,8 @@ export function AppRouter() {
           <Route path="returns" element={<StorefrontPlaceholder title="Returns & Exchanges" description="Returns and exchange policy information." />} />
           <Route path="contact" element={<StorefrontPlaceholder title="Contact" description="Customer support and contact information." />} />
           <Route path="policies" element={<StorefrontPlaceholder title="Policies" description="Important store policies." />} />
-          <Route path="login" element={<StorefrontPlaceholder title="Sign In" description="Customer authentication foundation." />} />
-          <Route path="register" element={<StorefrontPlaceholder title="Create Account" description="Customer registration foundation." />} />
+          <Route path="login" element={<AuthPage mode="login" />} />
+          <Route path="register" element={<AuthPage mode="register" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

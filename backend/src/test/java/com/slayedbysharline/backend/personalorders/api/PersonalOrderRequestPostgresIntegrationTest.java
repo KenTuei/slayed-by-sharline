@@ -3,6 +3,8 @@ package com.slayedbysharline.backend.personalorders.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -30,33 +32,39 @@ class PersonalOrderRequestPostgresIntegrationTest {
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
-	private final HttpClient httpClient = HttpClient.newHttpClient();
-
 	@Test
 	void persistsValidEnquiryAndRejectsInvalidRequest() throws IOException, InterruptedException {
 		String fullName = "Database Integration " + UUID.randomUUID();
 		String description = "Integration test enquiry";
+		CookieManager cookieManager = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+		HttpClient httpClient = HttpClient.newBuilder()
+			.cookieHandler(cookieManager)
+			.build();
 
 		try {
-			HttpResponse<String> submission = post("""
+			HttpResponse<String> csrfResponse = get(httpClient);
+			assertThat(csrfResponse.statusCode()).isEqualTo(HttpStatus.OK.value());
+			String csrfToken = jsonValue(csrfResponse.body(), "token");
+
+			HttpResponse<String> submission = post(httpClient, """
 				{
 				  "fullName": "%s",
 				  "phoneNumber": "+254700000000",
 				  "description": "%s",
 				  "referenceUrl": "https://example.com/product"
 				}
-				""".formatted(fullName, description));
+				""".formatted(fullName, description), csrfToken);
 
 			assertThat(submission.statusCode()).isEqualTo(HttpStatus.CREATED.value());
 			assertThat(submission.body()).contains("not a confirmed purchase");
 			assertThat(countEnquiries(fullName, description)).isEqualTo(1);
 
-			HttpResponse<String> invalidSubmission = post("""
+			HttpResponse<String> invalidSubmission = post(httpClient, """
 				{
 				  "fullName": "%s",
 				  "description": "%s"
 				}
-				""".formatted(fullName, description));
+				""".formatted(fullName, description), csrfToken);
 
 			assertThat(invalidSubmission.statusCode()).isEqualTo(HttpStatus.BAD_REQUEST.value());
 			assertThat(invalidSubmission.body()).contains("phoneNumber");
@@ -69,13 +77,33 @@ class PersonalOrderRequestPostgresIntegrationTest {
 		}
 	}
 
-	private HttpResponse<String> post(String body) throws IOException, InterruptedException {
+	private HttpResponse<String> get(HttpClient client) throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder()
+			.uri(URI.create("http://localhost:" + port + "/api/auth/csrf"))
+			.GET()
+			.build();
+		return client.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
+	private HttpResponse<String> post(
+			HttpClient client,
+			String body,
+			String csrfToken) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder()
 			.uri(URI.create("http://localhost:" + port + "/api/personal-orders"))
 			.header("Content-Type", "application/json")
+			.header("X-XSRF-TOKEN", csrfToken)
 			.POST(HttpRequest.BodyPublishers.ofString(body))
 			.build();
-		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+		return client.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
+	private String jsonValue(String json, String property) {
+		var matcher = java.util.regex.Pattern.compile(
+			"\"" + java.util.regex.Pattern.quote(property) + "\"\\s*:\\s*\"([^\"]*)\"")
+			.matcher(json);
+		assertThat(matcher.find()).isTrue();
+		return matcher.group(1);
 	}
 
 	private int countEnquiries(String fullName, String description) {

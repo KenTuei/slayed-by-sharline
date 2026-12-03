@@ -1,3 +1,5 @@
+import { getApiUrl, getCsrfToken } from './api'
+
 interface CreatePersonalOrderRequest {
   fullName: string
   phoneNumber: string
@@ -40,13 +42,27 @@ export class PersonalOrderSubmissionError extends Error {
 export async function submitPersonalOrderRequest(
   request: CreatePersonalOrderRequest,
 ): Promise<PersonalOrderSubmissionResponse> {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') ?? ''
   let response: Response
 
+  let csrfToken: Awaited<ReturnType<typeof getCsrfToken>>
   try {
-    response = await fetch(`${apiBaseUrl}/api/personal-orders`, {
+    csrfToken = await getCsrfToken()
+  } catch (error: unknown) {
+    throw new PersonalOrderSubmissionError(
+      error instanceof Error
+        ? error.message
+        : 'We could not verify your request. Please try again.',
+    )
+  }
+
+  try {
+    response = await fetch(getApiUrl('/api/personal-orders'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        [csrfToken.headerName]: csrfToken.token,
+      },
       body: JSON.stringify(request),
     })
   } catch {
