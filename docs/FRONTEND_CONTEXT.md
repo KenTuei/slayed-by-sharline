@@ -132,7 +132,7 @@ Separate collections for:
 
 Each category should have relevant filters. Shoes should expose applicable size, colour, style and availability options. Sporty footwear must use supplier-provided sizing conventions and must not be labelled "Unisex" on the storefront.
 
-The shop and category routes are connected to the public category and product-list APIs. They display loading, connection-error and empty-catalogue states. The current product list supports category filtering only; search, sorting and size, colour and price filters remain to be implemented. No real product records have been entered yet, so the empty state is expected until approved catalogue data is available. The sporty-footwear URL is `/shop/sporty-footwear`; `/shop/sporty-unisex` redirects to the approved slug.
+The shop and category routes are connected to the public category and product-list APIs. They display loading, connection-error and empty-catalogue states. Search, sorting, pagination, and category, size, colour, price and availability filters are URL-backed and sent to the API. The live Vite proxy and filtered API request have been verified against PostgreSQL. No approved real product records have been entered yet, so the empty state is expected until catalogue data is available. The sporty-footwear URL is `/shop/sporty-footwear`; `/shop/sporty-unisex` redirects to the approved slug.
 
 ### Product Details
 
@@ -151,7 +151,7 @@ Include:
 - Delivery information.
 - Related products.
 
-Never display unavailable variants as available.
+The product-detail route is connected to the product detail API and displays approved product data, image gallery controls, variant selection and the selected variant's availability. Cart and wishlist actions, quantity selection and related products are not part of this increment; shopping and checkout belong to Phase 4. Never display unavailable variants as available.
 
 ## 5. Shopping and Checkout
 
@@ -312,8 +312,8 @@ Phase 1: Foundation and design system
 
 Phase 2: Storefront and product catalogue
 - Homepage.
-- Product catalogue and category pages.
-- Product detail pages.
+- Product catalogue and category pages, including search, sorting and filters.
+- Product-detail and curated shoe-and-handbag combination pages.
 - Coordinate catalogue interfaces with the backend product, category, image, variant and inventory APIs.
 
 Phase 3: Authentication, users and customer accounts

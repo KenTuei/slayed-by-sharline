@@ -1,5 +1,6 @@
 package com.slayedbysharline.backend.catalogue.persistence;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,60 +23,107 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 			FROM Product product
 			WHERE product.status = :status
 				AND product.category.active = TRUE
+				AND (:categorySlug IS NULL OR product.category.slug = :categorySlug)
+				AND (
+					:search = ''
+					OR LOWER(product.name) LIKE LOWER(CONCAT('%', :search, '%'))
+					OR LOWER(product.description) LIKE LOWER(CONCAT('%', :search, '%'))
+					OR LOWER(product.category.name) LIKE LOWER(CONCAT('%', :search, '%'))
+				)
 				AND EXISTS (
 					SELECT variant.id
 					FROM ProductVariant variant
 					WHERE variant.product = product
 						AND variant.active = TRUE
+						AND (:size = '' OR LOWER(variant.sizeLabel) LIKE LOWER(CONCAT('%', :size, '%')))
+						AND (:color = '' OR LOWER(variant.colorName) LIKE LOWER(CONCAT('%', :color, '%')))
+						AND (:minPrice IS NULL OR variant.priceKes >= :minPrice)
+						AND (:maxPrice IS NULL OR variant.priceKes <= :maxPrice)
+						AND (
+							:availability IS NULL
+							OR (:availability = 'ready-stock' AND variant.stockOnHand > 0)
+							OR (:availability = 'preorder' AND variant.preorderEnabled = TRUE)
+							OR (:availability = 'unavailable'
+								AND variant.stockOnHand = 0
+								AND variant.preorderEnabled = FALSE
+								AND NOT EXISTS (
+									SELECT availableVariant.id
+									FROM ProductVariant availableVariant
+									WHERE availableVariant.product = product
+										AND availableVariant.active = TRUE
+										AND (
+											availableVariant.stockOnHand > 0
+											OR availableVariant.preorderEnabled = TRUE
+										)
+								))
+						)
 				)
+			ORDER BY
+				CASE WHEN :sortKey = 'price-asc' THEN (
+					SELECT MIN(lowVariant.priceKes)
+					FROM ProductVariant lowVariant
+					WHERE lowVariant.product = product AND lowVariant.active = TRUE
+				) END ASC,
+				CASE WHEN :sortKey = 'price-desc' THEN (
+					SELECT MIN(highVariant.priceKes)
+					FROM ProductVariant highVariant
+					WHERE highVariant.product = product AND highVariant.active = TRUE
+				) END DESC,
+				CASE WHEN :sortKey = 'name-asc' THEN LOWER(product.name) END ASC,
+				CASE WHEN :sortKey = 'newest' THEN product.createdAt END DESC,
+				product.name ASC
 			""",
 		countQuery = """
 			SELECT COUNT(product)
 			FROM Product product
 			WHERE product.status = :status
 				AND product.category.active = TRUE
+				AND (:categorySlug IS NULL OR product.category.slug = :categorySlug)
+				AND (
+					:search = ''
+					OR LOWER(product.name) LIKE LOWER(CONCAT('%', :search, '%'))
+					OR LOWER(product.description) LIKE LOWER(CONCAT('%', :search, '%'))
+					OR LOWER(product.category.name) LIKE LOWER(CONCAT('%', :search, '%'))
+				)
 				AND EXISTS (
 					SELECT variant.id
 					FROM ProductVariant variant
 					WHERE variant.product = product
 						AND variant.active = TRUE
+						AND (:size = '' OR LOWER(variant.sizeLabel) LIKE LOWER(CONCAT('%', :size, '%')))
+						AND (:color = '' OR LOWER(variant.colorName) LIKE LOWER(CONCAT('%', :color, '%')))
+						AND (:minPrice IS NULL OR variant.priceKes >= :minPrice)
+						AND (:maxPrice IS NULL OR variant.priceKes <= :maxPrice)
+						AND (
+							:availability IS NULL
+							OR (:availability = 'ready-stock' AND variant.stockOnHand > 0)
+							OR (:availability = 'preorder' AND variant.preorderEnabled = TRUE)
+							OR (:availability = 'unavailable'
+								AND variant.stockOnHand = 0
+								AND variant.preorderEnabled = FALSE
+								AND NOT EXISTS (
+									SELECT availableVariant.id
+									FROM ProductVariant availableVariant
+									WHERE availableVariant.product = product
+										AND availableVariant.active = TRUE
+										AND (
+											availableVariant.stockOnHand > 0
+											OR availableVariant.preorderEnabled = TRUE
+										)
+								))
+						)
 				)
 			""")
 	Page<Product> findPublicProducts(
 			@Param("status") ProductStatus status,
-			Pageable pageable);
-
-	@EntityGraph(attributePaths = "category")
-	@Query(
-		value = """
-			SELECT product
-			FROM Product product
-			WHERE product.category.slug = :categorySlug
-				AND product.status = :status
-				AND product.category.active = TRUE
-				AND EXISTS (
-					SELECT variant.id
-					FROM ProductVariant variant
-					WHERE variant.product = product
-						AND variant.active = TRUE
-				)
-			""",
-		countQuery = """
-			SELECT COUNT(product)
-			FROM Product product
-			WHERE product.category.slug = :categorySlug
-				AND product.status = :status
-				AND product.category.active = TRUE
-				AND EXISTS (
-					SELECT variant.id
-					FROM ProductVariant variant
-					WHERE variant.product = product
-						AND variant.active = TRUE
-				)
-			""")
-	Page<Product> findPublicProductsByCategory(
 			@Param("categorySlug") String categorySlug,
-			@Param("status") ProductStatus status,
+			@Param("search") String search,
+			@Param("size") String size,
+			@Param("color") String color,
+			@Param("minPrice") BigDecimal minPrice,
+			@Param("maxPrice") BigDecimal maxPrice,
+			@Param("availability") String availability,
+			@Param("sortKey") String sortKey,
 			Pageable pageable);
 
 	@EntityGraph(attributePaths = "category")

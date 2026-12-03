@@ -5,12 +5,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,13 @@ import com.slayedbysharline.backend.catalogue.persistence.ProductVariantReposito
 
 @Service
 public class CatalogueQueryService {
+
+	private static final int MAX_PAGE_SIZE = 100;
+	private static final int MAX_FILTER_LENGTH = 100;
+	private static final Set<String> ALLOWED_SORTS =
+		Set.of("newest", "price-asc", "price-desc", "name-asc");
+	private static final Set<String> ALLOWED_AVAILABILITY =
+		Set.of("ready-stock", "preorder", "unavailable");
 
 	private final ProductCategoryRepository productCategoryRepository;
 	private final ProductRepository productRepository;
@@ -69,21 +79,59 @@ public class CatalogueQueryService {
 	@Transactional(readOnly = true)
 	public PageResponse<ProductSummaryResponse> listProducts(
 			String categorySlug,
+			String search,
+			String size,
+			String color,
+			BigDecimal minPrice,
+			BigDecimal maxPrice,
+			String availability,
+			String sort,
 			Pageable pageable) {
-		Page<Product> products;
-		if (categorySlug == null) {
-			products = productRepository.findPublicProducts(ProductStatus.ACTIVE, pageable);
-		} else {
-			String normalizedCategorySlug = categorySlug.trim();
+		String normalizedCategorySlug = normalize(categorySlug);
+		if (normalizedCategorySlug != null) {
 			productCategoryRepository.findBySlugAndActiveTrue(normalizedCategorySlug)
 				.orElseThrow(() -> new ResponseStatusException(
 					HttpStatus.NOT_FOUND,
 					"Product category not found"));
-			products = productRepository.findPublicProductsByCategory(
-				normalizedCategorySlug,
-				ProductStatus.ACTIVE,
-				pageable);
 		}
+		String normalizedSearch = normalizeFilter(search, "Search");
+		String normalizedSize = normalizeFilter(size, "Size");
+		String normalizedColor = normalizeFilter(color, "Colour");
+		String normalizedAvailability = normalize(availability);
+		String normalizedSort = normalize(sort);
+		if (normalizedSort == null) {
+			normalizedSort = "newest";
+		}
+		if (!ALLOWED_SORTS.contains(normalizedSort)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported sort option");
+		}
+		if (normalizedAvailability != null
+				&& !ALLOWED_AVAILABILITY.contains(normalizedAvailability)) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported availability filter");
+		}
+		if (minPrice != null && minPrice.signum() < 0
+				|| maxPrice != null && maxPrice.signum() < 0
+				|| minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid price range");
+		}
+		if (pageable.getPageSize() < 1) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page size must be positive");
+		}
+
+		Pageable boundedPageable = PageRequest.of(
+			pageable.getPageNumber(),
+			Math.min(pageable.getPageSize(), MAX_PAGE_SIZE));
+		Page<Product> products = productRepository.findPublicProducts(
+			ProductStatus.ACTIVE,
+			normalizedCategorySlug,
+			normalizedSearch,
+			normalizedSize,
+			normalizedColor,
+			minPrice,
+			maxPrice,
+			normalizedAvailability,
+			normalizedSort,
+			boundedPageable);
 
 		List<Product> productList = products.getContent();
 		Map<UUID, List<ProductVariant>> variantsByProduct = loadVariants(productList);
@@ -101,6 +149,22 @@ public class CatalogueQueryService {
 			products.getSize(),
 			products.getTotalElements(),
 			products.getTotalPages());
+	}
+
+	private String normalizeFilter(String value, String label) {
+		String normalizedValue = normalize(value);
+		if (normalizedValue != null && normalizedValue.length() > MAX_FILTER_LENGTH) {
+			throw new ResponseStatusException(
+				HttpStatus.BAD_REQUEST,
+				label + " filter is too long");
+		}
+		return normalizedValue == null ? "" : normalizedValue;
+	}
+
+	private String normalize(String value) {
+		return value == null || value.isBlank()
+			? null
+			: value.trim().toLowerCase(Locale.ROOT);
 	}
 
 	@Transactional(readOnly = true)

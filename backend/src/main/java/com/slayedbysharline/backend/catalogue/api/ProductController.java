@@ -1,5 +1,7 @@
 package com.slayedbysharline.backend.catalogue.api;
 
+import java.math.BigDecimal;
+
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,8 +25,24 @@ public class ProductController {
 	@GetMapping
 	public PageResponse<ProductSummaryResponse> listProducts(
 			@RequestParam(required = false) String category,
+			@RequestParam(required = false) String search,
+			@RequestParam(name = "variantSize", required = false) String size,
+			@RequestParam(required = false) String color,
+			@RequestParam(required = false) BigDecimal minPrice,
+			@RequestParam(required = false) BigDecimal maxPrice,
+			@RequestParam(required = false) String availability,
+			@RequestParam(defaultValue = "newest") String sort,
 			@PageableDefault(size = 20) Pageable pageable) {
-		return catalogueQueryService.listProducts(category, pageable);
+		return catalogueQueryService.listProducts(
+			category,
+			search,
+			size,
+			color,
+			minPrice,
+			maxPrice,
+			availability,
+			sort,
+			pageable);
 	}
 
 	@GetMapping("/{slug}")
