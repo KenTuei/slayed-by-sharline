@@ -9,12 +9,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,11 +33,15 @@ class PersonalOrderRequestControllerTest {
 	@MockitoBean
 	private PersonalOrderRequestService personalOrderRequestService;
 
+	@MockitoBean
+	private JwtDecoder jwtDecoder;
+
 	@Test
 	void acceptsValidRequestAndReturnsEnquiryConfirmation() throws Exception {
 		when(personalOrderRequestService.createRequest(any())).thenReturn(null);
 
 		mockMvc.perform(post("/api/personal-orders")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 					{
@@ -55,6 +61,7 @@ class PersonalOrderRequestControllerTest {
 	@Test
 	void rejectsMissingPhoneNumberWithFieldError() throws Exception {
 		mockMvc.perform(post("/api/personal-orders")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 					{
@@ -71,6 +78,7 @@ class PersonalOrderRequestControllerTest {
 	@Test
 	void rejectsNonHttpReferenceUrl() throws Exception {
 		mockMvc.perform(post("/api/personal-orders")
+				.with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 					{
@@ -89,6 +97,16 @@ class PersonalOrderRequestControllerTest {
 	@Test
 	void deniesUnconfiguredApiRoutes() throws Exception {
 		mockMvc.perform(get("/api/personal-orders"))
+			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void requiresCsrfForPublicEnquirySubmission() throws Exception {
+		mockMvc.perform(post("/api/personal-orders")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{}"))
 			.andExpect(status().isForbidden());
+
+		verifyNoInteractions(personalOrderRequestService);
 	}
 }

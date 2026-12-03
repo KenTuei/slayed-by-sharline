@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { useAuth } from '../../hooks/useAuth'
 
 const navigation = [
   { label: "Women's Shoes", to: '/shop/womens-shoes' },
@@ -64,6 +65,9 @@ interface StorefrontHeaderProps {
 
 export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { user } = useAuth()
+  const accountPath = user ? '/account' : '/login'
+  const accountLabel = user ? 'My account' : 'Sign in'
 
   return (
     <header
@@ -135,9 +139,9 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
             <SearchIcon />
           </NavLink>
           <NavLink
-            to="/account"
-            aria-label="Account"
-            title="Account"
+            to={accountPath}
+            aria-label={accountLabel}
+            title={accountLabel}
             className="hidden items-center text-brown/75 transition-colors hover:text-mocha sm:flex"
           >
             <AccountIcon />
@@ -201,11 +205,11 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
                 Search
               </NavLink>
               <NavLink
-                to="/account"
+                to={accountPath}
                 className="py-2 text-sm font-medium text-brown"
                 onClick={() => setMenuOpen(false)}
               >
-                Account
+                {accountLabel}
               </NavLink>
             </div>
           </div>

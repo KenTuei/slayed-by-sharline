@@ -105,7 +105,7 @@ Make clear that submitting a request does not confirm a purchase. Pricing, avail
 
 Do not display Personal Orders in shop-by-category cards, catalogue filters or category pages. Do not invent prices, availability, sourcing commitments, shipping terms or delivery times.
 
-The customer-facing navigation and request form are connected to `POST /api/personal-orders`, with client-side and server-side validation, submission feedback and an explicit enquiry-not-purchase confirmation. In local development, Vite proxies `/api` requests to the backend; `VITE_API_BASE_URL` can be set when the frontend and API are hosted separately. The API currently accepts an optional HTTP(S) reference URL; image uploads, admin request review and business email notification remain unimplemented.
+The customer-facing navigation and request form are connected to `POST /api/personal-orders`, with client-side and server-side validation, submission feedback and an explicit enquiry-not-purchase confirmation. Unsafe requests obtain a CSRF token from `GET /api/auth/csrf` and send it using the header name returned by the API. In local development, Vite proxies `/api` requests to the backend; `VITE_API_BASE_URL` can be set when the frontend and API are hosted separately. The API currently accepts an optional HTTP(S) reference URL; image uploads, admin request review and business email notification remain unimplemented.
 
 ### Shop Page
 
@@ -193,11 +193,15 @@ Pages:
 - Forgot password.
 - Reset password.
 
-Provide clear form validation and error messages.
+Implemented:
+- Customer registration and sign-in forms with accessible validation and API error feedback.
+- Authentication context checks `GET /api/auth/me`; browser requests include cookies, and JWTs are never stored in localStorage/sessionStorage or returned to client code.
+- Registration/login/logout requests obtain a CSRF token and send it using the server-provided header name.
+- The backend issues short-lived JWTs in HttpOnly cookies. Role-aware route guards protect `/account`, `/admin` and `/operations`; backend authorization remains authoritative.
+- The public registration form cannot select or submit roles; registration always creates a `CUSTOMER`.
+- The signed-in dashboard layouts provide a CSRF-protected sign-out action.
 
-Protect authenticated routes and respect backend role permissions.
-
-Never rely on frontend role checks alone for security.
+Not implemented in this phase: forgot/reset password, customer profile editing, order/account dashboard functionality, admin dashboard functionality, and operations workflows. Dashboards remain Phase 5 work.
 
 ## 7. Customer Dashboard
 
@@ -317,9 +321,9 @@ Phase 2: Storefront and product catalogue
 - Coordinate catalogue interfaces with the backend product, category, image, variant and inventory APIs.
 
 Phase 3: Authentication, users and customer accounts
-- Registration and login.
-- Authentication-aware routes and role-aware interfaces.
-- Customer account profile foundations.
+- Registration and login, JWT cookie sessions and CSRF protection.
+- Authentication-aware routes and role-aware interfaces, backed by server-side role checks.
+- Customer account profile foundation through the authenticated `/api/auth/me` response. Profile editing and account dashboard features remain future work.
 
 Phase 4: Cart, checkout and order management
 - Shopping cart.

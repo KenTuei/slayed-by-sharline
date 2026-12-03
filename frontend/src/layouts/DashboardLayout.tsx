@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { SignOutButton } from '../components/auth/SignOutButton'
 
 interface DashboardLayoutProps {
   title: string
@@ -21,9 +22,12 @@ export function DashboardLayout({
           >
             SLAYED BY SHARLINE
           </NavLink>
-          <span className="text-sm font-semibold uppercase tracking-wider">
-            {title}
-          </span>
+          <div className="flex items-center gap-4">
+            <span className="hidden text-sm font-semibold uppercase tracking-wider sm:inline">
+              {title}
+            </span>
+            <SignOutButton />
+          </div>
         </div>
       </header>
       <div className="mx-auto grid max-w-[90rem] md:grid-cols-[14rem_1fr]">

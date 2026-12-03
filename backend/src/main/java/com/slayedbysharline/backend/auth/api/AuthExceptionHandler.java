@@ -1,0 +1,45 @@
+package com.slayedbysharline.backend.auth.api;
+
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.slayedbysharline.backend.auth.service.EmailAlreadyRegisteredException;
+
+@RestControllerAdvice(assignableTypes = AuthController.class)
+public class AuthExceptionHandler {
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ResponseEntity<AuthErrorResponse> handleValidation(MethodArgumentNotValidException exception) {
+		Map<String, String> fieldErrors = exception.getBindingResult().getFieldErrors().stream()
+			.collect(Collectors.toMap(
+				error -> error.getField(),
+				error -> error.getDefaultMessage() == null ? "Invalid value." : error.getDefaultMessage(),
+				(first, ignored) -> first,
+				TreeMap::new));
+		return ResponseEntity.badRequest()
+			.body(new AuthErrorResponse("Please check the submitted information.", fieldErrors));
+	}
+
+	@ExceptionHandler(EmailAlreadyRegisteredException.class)
+	public ResponseEntity<AuthErrorResponse> handleDuplicateEmail(EmailAlreadyRegisteredException exception) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+			.body(new AuthErrorResponse(exception.getMessage(), Map.of("email", exception.getMessage())));
+	}
+
+	@ExceptionHandler(AuthenticationException.class)
+	public ResponseEntity<AuthErrorResponse> handleAuthenticationFailure(AuthenticationException exception) {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+			.body(new AuthErrorResponse("Email or password is incorrect.", Map.of()));
+	}
+
+	public record AuthErrorResponse(String message, Map<String, String> fieldErrors) {
+	}
+}

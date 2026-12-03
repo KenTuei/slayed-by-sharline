@@ -96,6 +96,8 @@ Authentication:
 - Spring Security
 - JWT-based authentication
 
+The Phase 3 authentication implementation uses short-lived HS256 access JWTs in `HttpOnly`, `SameSite=Lax` cookies. CSRF protection uses a readable `XSRF-TOKEN` cookie and a server-provided request-header name. The API remains stateless; the JWT is never returned in JSON or stored in browser web storage. Production must activate the `prod` profile (or set `AUTH_COOKIE_SECURE=true`) and provide an environment-specific Base64 signing key.
+
 Version control:
 - Git and GitHub
 
@@ -331,6 +333,16 @@ Implement:
 - Protection against unauthorised resource access.
 - Secure payment callback verification.
 
+Authentication/account implementation notes:
+- Public registration creates `CUSTOMER` accounts only; roles are never accepted from the registration request.
+- `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` and `POST /api/auth/logout` are implemented.
+- `SBS-AUTH` is HttpOnly, SameSite Lax, scoped to `/api`, and Secure in the `prod` Spring profile. Tokens expire after 30 minutes by default.
+- CSRF protection covers all unsafe API methods, including Personal Orders submissions. The frontend fetches the CSRF token before POST requests.
+- Passwords use Spring Security's PBKDF2 encoder. Public registration requires at least 12 characters.
+- An initial ADMIN can be provisioned once through `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`. The bootstrap refuses to promote an existing non-admin account. Remove the bootstrap credentials after creating the account.
+- Configure `JWT_SECRET` as a Base64-encoded random key of at least 32 bytes. Keep it in ignored local configuration or the deployment secret manager; never commit it.
+- Configure `CORS_ALLOWED_ORIGINS` only when the deployed frontend is on a different origin. Local Vite requests use the same-origin `/api` proxy.
+
 Initial roles:
 
 - ADMIN
@@ -472,7 +484,10 @@ Backend:
 - Personal Orders submissions are validated and persisted through `POST /api/personal-orders`.
 - The catalogue schema and four launch categories are managed by Flyway. Public read APIs provide categories, paginated product listings, product details and curated combinations.
 - Public product-list APIs support search, sorting, pagination, and category, size, colour, price and availability filters. Controller and service tests cover request forwarding and invalid filter/sort inputs.
-- The complete backend test suite passes against PostgreSQL 17.12: 14 tests, no failures, errors or skips, including catalogue query and Personal Orders persistence integration tests. Flyway validated both migrations and confirmed schema version 2 is current.
+- Flyway migration V3 creates normalized user accounts and role assignments without modifying the existing catalogue migrations.
+- Authentication, customer-only registration, JWT cookie handling, CSRF, initial admin provisioning and role-based API access are implemented. PostgreSQL integration coverage exercises registration, sign-in, `/me`, logout, and CSRF-protected Personal Orders submissions.
+- The complete backend suite passes with PostgreSQL integration tests enabled: 28 tests, no failures, errors or skips. Flyway applies migration V3 and Hibernate validates the account schema.
+- Configure local backend secrets in the ignored `backend/.env`; Spring loads it when present. Do not copy real values into tracked files.
 - Live HTTP checks confirmed Spring Boot health, all four categories and filtered product-list responses through the Vite development proxy to PostgreSQL.
 - Catalogue APIs currently have no approved real product records to return.
 - Admin request management, business email notifications and reference image uploads remain outstanding.
@@ -483,4 +498,4 @@ Deployment:
 
 ## 14. Next Implementation Increment
 
-Phase 2 storefront implementation and database/API integration verification are complete. The storefront remains empty until approved product information and photography are supplied; do not invent products, prices, sizes, colours or stock. The next roadmap phase is Phase 3: Authentication, users and customer accounts. Cart and checkout belong to Phase 4. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.
+Phase 2 storefront implementation and database/API integration verification are complete. The storefront remains empty until approved product information and photography are supplied; do not invent products, prices, sizes, colours or stock. Phase 3 authentication and account foundations are implemented; customer/admin/operations dashboard functionality remains Phase 5. The next roadmap phase is Phase 4: cart, checkout and order management. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.

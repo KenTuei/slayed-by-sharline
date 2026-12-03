@@ -1,0 +1,198 @@
+import { getApiUrl, getCsrfToken } from './api'
+
+export type UserRole = 'CUSTOMER' | 'ADMIN' | 'OPERATIONS'
+
+export interface AuthUser {
+  id: string
+  fullName: string
+  email: string
+  roles: UserRole[]
+}
+
+export interface Credentials {
+  email: string
+  password: string
+}
+
+export interface RegistrationDetails extends Credentials {
+  fullName: string
+}
+
+interface ApiErrorBody {
+  message?: string
+  fieldErrors?: Record<string, string>
+}
+
+export class AuthApiError extends Error {
+  readonly fieldErrors: Record<string, string>
+  readonly status: number
+
+  constructor(
+    message: string,
+    status: number,
+    fieldErrors: Record<string, string> = {},
+  ) {
+    super(message)
+    this.name = 'AuthApiError'
+    this.status = status
+    this.fieldErrors = fieldErrors
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readFieldErrors(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {}
+
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  )
+}
+
+function parseUser(value: unknown): AuthUser {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.fullName !== 'string' ||
+    typeof value.email !== 'string' ||
+    !Array.isArray(value.roles) ||
+    !value.roles.every(
+      (role): role is UserRole =>
+        role === 'CUSTOMER' || role === 'ADMIN' || role === 'OPERATIONS',
+    )
+  ) {
+    throw new Error('The server returned an invalid account response.')
+  }
+
+  return {
+    id: value.id,
+    fullName: value.fullName,
+    email: value.email,
+    roles: value.roles,
+  }
+}
+
+async function readUser(response: Response): Promise<AuthUser> {
+  let responseBody: unknown
+  try {
+    responseBody = await response.json()
+  } catch {
+    throw new Error('The server returned an unreadable account response.')
+  }
+  return parseUser(responseBody)
+}
+
+async function readError(response: Response): Promise<AuthApiError> {
+  let responseBody: unknown
+
+  try {
+    responseBody = await response.json()
+  } catch {
+    return new AuthApiError(
+      'We could not complete your request. Please try again.',
+      response.status,
+    )
+  }
+
+  const body: ApiErrorBody = isRecord(responseBody)
+    ? {
+        message:
+          typeof responseBody.message === 'string'
+            ? responseBody.message
+            : undefined,
+        fieldErrors: readFieldErrors(responseBody.fieldErrors),
+      }
+    : {}
+
+  return new AuthApiError(
+    body.message ?? 'We could not complete your request. Please try again.',
+    response.status,
+    body.fieldErrors,
+  )
+}
+
+async function sendCredentials(
+  path: string,
+  credentials: Credentials | RegistrationDetails,
+): Promise<AuthUser> {
+  const csrfToken = await getCsrfToken()
+  let response: Response
+
+  try {
+    response = await fetch(getApiUrl(path), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        [csrfToken.headerName]: csrfToken.token,
+      },
+      body: JSON.stringify(credentials),
+    })
+  } catch {
+    throw new AuthApiError(
+      'We could not reach the server. Please check your connection and try again.',
+      0,
+    )
+  }
+
+  if (!response.ok) {
+    throw await readError(response)
+  }
+
+  return readUser(response)
+}
+
+export function register(details: RegistrationDetails): Promise<AuthUser> {
+  return sendCredentials('/api/auth/register', details)
+}
+
+export function login(credentials: Credentials): Promise<AuthUser> {
+  return sendCredentials('/api/auth/login', credentials)
+}
+
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  let response: Response
+  try {
+    response = await fetch(getApiUrl('/api/auth/me'), {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+  } catch {
+    throw new AuthApiError(
+      'We could not reach the server to check your sign-in status.',
+      0,
+    )
+  }
+
+  if (response.status === 401) return null
+  if (!response.ok) throw await readError(response)
+  return readUser(response)
+}
+
+export async function logout(): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  let response: Response
+
+  try {
+    response = await fetch(getApiUrl('/api/auth/logout'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        [csrfToken.headerName]: csrfToken.token,
+      },
+    })
+  } catch {
+    throw new AuthApiError(
+      'We could not reach the server to sign you out. Please try again.',
+      0,
+    )
+  }
+
+  if (!response.ok) throw await readError(response)
+}
