@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { useCart } from '../../hooks/useCart'
 import { useAuth } from '../../hooks/useAuth'
 
 const navigation = [
@@ -66,6 +67,7 @@ interface StorefrontHeaderProps {
 export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const { user } = useAuth()
+  const { itemCount } = useCart()
   const accountPath = user ? '/account' : '/login'
   const accountLabel = user ? 'My account' : 'Sign in'
 
@@ -148,12 +150,20 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
           </NavLink>
           <NavLink
             to="/cart"
-            aria-label="Shopping bag"
+            aria-label={`Shopping bag, ${itemCount} items`}
             title="Shopping bag"
             className="flex h-10 items-center gap-2 rounded-full border border-brown px-3 text-sm font-semibold text-brown transition-colors hover:bg-brown hover:text-cream"
           >
             <ShoppingBagIcon />
             <span className="hidden xl:inline">Bag</span>
+            {itemCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-cream px-1 text-[0.65rem] font-bold text-brown"
+              >
+                {itemCount}
+              </span>
+            )}
           </NavLink>
           <button
             type="button"

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { useCart } from '../hooks/useCart'
 import {
   CatalogueApiError,
   CatalogueNotFoundError,
@@ -64,6 +65,11 @@ function ProductDetails({ slug }: { slug: string }) {
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [retryCount, setRetryCount] = useState(0)
+  const [quantity, setQuantity] = useState(1)
+  const [isAdding, setIsAdding] = useState(false)
+  const [cartMessage, setCartMessage] = useState('')
+  const [cartError, setCartError] = useState('')
+  const { addItem, isLoading: cartLoading } = useCart()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -141,6 +147,27 @@ function ProductDetails({ slug }: { slug: string }) {
   const images = product.images
   const activeImage = images[selectedImageIndex]
   const categoryPath = `/shop/${product.product.category.slug}`
+  const isAvailable =
+    selectedVariant?.readyStockAvailable || selectedVariant?.preorderAvailable
+
+  const handleAddToBag = async () => {
+    if (!selectedVariant || !isAvailable) return
+    setIsAdding(true)
+    setCartMessage('')
+    setCartError('')
+    try {
+      await addItem(selectedVariant.id, quantity)
+      setCartMessage('Added to your shopping bag.')
+    } catch (error: unknown) {
+      setCartError(
+        error instanceof Error
+          ? error.message
+          : 'We could not add this item to your bag.',
+      )
+    } finally {
+      setIsAdding(false)
+    }
+  }
 
   return (
     <section className="py-10 sm:py-14">
@@ -252,6 +279,57 @@ function ProductDetails({ slug }: { slug: string }) {
                     ? ' · Pre-order available'
                     : ' · Currently unavailable'}
               </p>
+            )}
+
+            {selectedVariant && (
+              <div className="mt-8 border-t border-sand/50 pt-6">
+                <label
+                  htmlFor="product-quantity"
+                  className="text-sm font-semibold text-brown"
+                >
+                  Quantity
+                </label>
+                <input
+                  id="product-quantity"
+                  type="number"
+                  min={1}
+                  max={99}
+                  value={quantity}
+                  onChange={(event) => {
+                    const nextQuantity = Number(event.currentTarget.value)
+                    if (Number.isInteger(nextQuantity) && nextQuantity >= 1 && nextQuantity <= 99) {
+                      setQuantity(nextQuantity)
+                    }
+                  }}
+                  className="ml-4 w-20 border border-sand/70 bg-white px-3 py-2 text-sm text-brown"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleAddToBag()}
+                  disabled={!isAvailable || isAdding || cartLoading}
+                  className="mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream transition-colors hover:bg-mocha disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isAdding
+                    ? 'Adding to bag…'
+                    : selectedVariant.preorderAvailable &&
+                        !selectedVariant.readyStockAvailable
+                      ? 'Add pre-order to bag'
+                      : 'Add to bag'}
+                </button>
+                {cartMessage && (
+                  <p role="status" className="mt-3 text-sm text-success">
+                    {cartMessage}{' '}
+                    <Link to="/cart" className="font-semibold underline">
+                      View bag
+                    </Link>
+                  </p>
+                )}
+                {cartError && (
+                  <p role="alert" className="mt-3 text-sm text-error">
+                    {cartError}
+                  </p>
+                )}
+              </div>
             )}
           </div>
         </div>

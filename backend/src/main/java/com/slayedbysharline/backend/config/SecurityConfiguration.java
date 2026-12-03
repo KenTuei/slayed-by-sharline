@@ -35,7 +35,7 @@ public class SecurityConfiguration {
 			.map(String::trim)
 			.filter(origin -> !origin.isEmpty())
 			.toList());
-		configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
 		configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN"));
 		configuration.setAllowCredentials(true);
 		configuration.setMaxAge(3600L);
@@ -82,6 +82,8 @@ public class SecurityConfiguration {
 				.requestMatchers("/api/operations", "/api/operations/**").hasAnyRole("ADMIN", "OPERATIONS")
 				.requestMatchers("/api/customer", "/api/customer/**").hasRole("CUSTOMER")
 				.requestMatchers(HttpMethod.POST, "/api/personal-orders").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/cart/preview").permitAll()
+				.requestMatchers("/api/cart/**", "/api/orders/**").hasRole("CUSTOMER")
 				.requestMatchers(
 					HttpMethod.GET,
 					"/api/categories",

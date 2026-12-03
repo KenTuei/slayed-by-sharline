@@ -108,4 +108,18 @@ public class ProductVariant {
 	public boolean isActive() {
 		return active;
 	}
+
+	public void reserveReadyStock(int quantity) {
+		if (quantity < 0 || quantity > stockOnHand) {
+			throw new IllegalArgumentException("The requested quantity exceeds ready stock.");
+		}
+		stockOnHand -= quantity;
+	}
+
+	public void releaseReadyStock(int quantity) {
+		if (quantity < 0) {
+			throw new IllegalArgumentException("A released quantity cannot be negative.");
+		}
+		stockOnHand += quantity;
+	}
 }

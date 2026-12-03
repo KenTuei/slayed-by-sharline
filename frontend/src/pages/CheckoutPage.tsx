@@ -1,0 +1,241 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { PageContainer } from '../components/common/PageContainer'
+import { useAuth } from '../hooks/useAuth'
+import { useCart } from '../hooks/useCart'
+import { placeOrder } from '../services/cart'
+import type { CustomerOrder, DeliveryDetails } from '../services/cart'
+
+const checkoutFields: Array<{
+  key: keyof DeliveryDetails
+  label: string
+  type: 'text' | 'email' | 'tel'
+  autocomplete: string
+}> = [
+  { key: 'customerName', label: 'Full name', type: 'text', autocomplete: 'name' },
+  { key: 'customerEmail', label: 'Email address', type: 'email', autocomplete: 'email' },
+  { key: 'customerPhone', label: 'Phone number', type: 'tel', autocomplete: 'tel' },
+  { key: 'streetAddress', label: 'Street or estate address', type: 'text', autocomplete: 'street-address' },
+  { key: 'areaEstate', label: 'Area or estate', type: 'text', autocomplete: 'address-level2' },
+  { key: 'buildingOrLandmark', label: 'Building or landmark', type: 'text', autocomplete: 'address-line2' },
+]
+
+function formatKes(amount: number) {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 2,
+  }).format(amount)
+}
+
+export function CheckoutPage() {
+  const { user } = useAuth()
+  const { cart, isLoading, error: cartError, refreshCart } = useCart()
+  const [details, setDetails] = useState<DeliveryDetails>({
+    customerName: user?.fullName ?? '',
+    customerEmail: user?.email ?? '',
+    customerPhone: '',
+    streetAddress: '',
+    areaEstate: '',
+    buildingOrLandmark: '',
+  })
+  const [requestError, setRequestError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [order, setOrder] = useState<CustomerOrder | null>(null)
+
+  const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setIsSubmitting(true)
+    setRequestError('')
+    try {
+      const createdOrder = await placeOrder(details)
+      setOrder(createdOrder)
+      await refreshCart()
+    } catch (error: unknown) {
+      setRequestError(
+        error instanceof Error
+          ? error.message
+          : 'We could not place your order. Please try again.',
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  if (order) {
+    return (
+      <section className="py-16 sm:py-24">
+        <PageContainer>
+          <div className="mx-auto max-w-2xl border border-sand/50 bg-white/70 p-8 text-center sm:p-12">
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-mocha">
+              Order received
+            </p>
+            <h1 className="mt-4 font-display text-4xl text-brown">
+              Thank you, {order.customerName.split(' ')[0]}.
+            </h1>
+            <p className="mt-5 text-sm leading-6 text-mocha">
+              Your order reference is <strong className="text-brown">{order.orderReference}</strong>.
+              It is pending confirmation. The delivery fee and final total have
+              not been set; no payment has been taken.
+            </p>
+            <p className="mt-5 text-sm font-semibold text-brown">
+              Items subtotal: {formatKes(order.itemSubtotalKes)}
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link
+                to="/account/orders"
+                className="inline-flex min-h-11 items-center rounded-full bg-brown px-6 text-sm font-semibold text-cream hover:bg-mocha"
+              >
+                View my orders
+              </Link>
+              <Link
+                to="/shop"
+                className="inline-flex min-h-11 items-center rounded-full border border-brown px-6 text-sm font-semibold text-brown hover:bg-beige/60"
+              >
+                Continue shopping
+              </Link>
+            </div>
+          </div>
+        </PageContainer>
+      </section>
+    )
+  }
+
+  return (
+    <section className="py-12 sm:py-16">
+      <PageContainer>
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-mocha">
+          Nairobi delivery
+        </p>
+        <h1 className="mt-3 font-display text-4xl text-brown sm:text-5xl">
+          Checkout
+        </h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
+          Your order and item prices are validated by the shop. Delivery pricing
+          is not yet configured, so the fee and final total will be confirmed
+          after your address is reviewed.
+        </p>
+
+        {isLoading ? (
+          <p role="status" className="py-16 text-center text-sm text-mocha">
+            Loading your shopping bag…
+          </p>
+        ) : !cart || cart.items.length === 0 ? (
+          <div className="mt-8 border border-sand/50 bg-white/60 p-6">
+            <p className="text-sm text-mocha">
+              {cartError ?? 'Your shopping bag is empty.'}
+            </p>
+            <Link to="/cart" className="mt-4 inline-block text-sm font-semibold underline">
+              Return to your bag
+            </Link>
+          </div>
+        ) : !cart.canCheckout ? (
+          <div role="alert" className="mt-8 border border-error/30 bg-white/70 p-6 text-sm text-error">
+            Please resolve stock or availability issues in your shopping bag before checkout.{' '}
+            <Link to="/cart" className="font-semibold underline">
+              Review bag
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-9 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <form
+              className="space-y-5"
+              onSubmit={submitOrder}
+              aria-busy={isSubmitting}
+            >
+              <h2 className="font-display text-2xl text-brown">
+                Contact and delivery details
+              </h2>
+              {checkoutFields.map((field) => (
+                <div key={field.key}>
+                  <label
+                    htmlFor={field.key}
+                    className="text-sm font-medium text-brown"
+                  >
+                    {field.label}
+                  </label>
+                  <input
+                    id={field.key}
+                    name={field.key}
+                    type={field.type}
+                    autoComplete={field.autocomplete}
+                    required
+                    maxLength={
+                      field.key === 'customerEmail'
+                        ? 254
+                        : field.key === 'customerName'
+                          ? 150
+                          : field.key === 'areaEstate'
+                            ? 120
+                            : field.key === 'customerPhone'
+                              ? 30
+                              : 200
+                    }
+                    value={details[field.key]}
+                    onChange={(event) =>
+                      setDetails((current) => ({
+                        ...current,
+                        [field.key]: event.currentTarget.value,
+                      }))
+                    }
+                    className="mt-2 block w-full border border-sand/70 bg-white px-4 py-3 text-sm text-brown outline-none focus:border-mocha"
+                  />
+                </div>
+              ))}
+
+              {requestError && (
+                <p role="alert" className="text-sm leading-6 text-error">
+                  {requestError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 text-sm font-semibold text-cream hover:bg-mocha disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              >
+                {isSubmitting ? 'Placing order…' : 'Place order'}
+              </button>
+              <p className="text-xs leading-5 text-mocha">
+                Placing an order does not take payment. Ready-stock items are
+                reserved until the order is confirmed or cancelled.
+              </p>
+            </form>
+
+            <aside className="h-fit border border-sand/50 bg-white/60 p-6">
+              <h2 className="font-display text-2xl text-brown">Order summary</h2>
+              <ul className="mt-5 divide-y divide-sand/40">
+                {cart.items.map((item) => (
+                  <li key={item.variantId} className="flex justify-between gap-4 py-3 text-sm">
+                    <span className="text-brown">
+                      {item.productName} × {item.quantity}
+                      {item.preorderQuantity > 0 && (
+                        <span className="mt-1 block text-xs text-mocha">
+                          Includes {item.preorderQuantity} pre-order
+                          {item.preorderQuantity === 1 ? '' : ' items'}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 font-medium text-brown">
+                      {item.lineTotalKes === null ? '—' : formatKes(item.lineTotalKes)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 flex justify-between border-t border-sand/40 pt-4 text-sm">
+                <span className="text-mocha">Items subtotal</span>
+                <span className="font-semibold text-brown">
+                  {formatKes(cart.itemSubtotalKes)}
+                </span>
+              </div>
+              <p className="mt-4 text-xs leading-5 text-mocha">
+                Delivery fee: pending address review
+                <br />
+                Final order total: pending delivery pricing
+              </p>
+            </aside>
+          </div>
+        )}
+      </PageContainer>
+    </section>
+  )
+}

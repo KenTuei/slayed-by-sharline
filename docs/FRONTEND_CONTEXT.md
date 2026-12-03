@@ -151,7 +151,7 @@ Include:
 - Delivery information.
 - Related products.
 
-The product-detail route is connected to the product detail API and displays approved product data, image gallery controls, variant selection and the selected variant's availability. Cart and wishlist actions, quantity selection and related products are not part of this increment; shopping and checkout belong to Phase 4. Never display unavailable variants as available.
+The product-detail route is connected to the product detail API and displays approved product data, image gallery controls, variant selection and the selected variant's availability. Quantity selection and add-to-bag are implemented; unavailable variants cannot be added. Wishlist and related products remain future work.
 
 ## 5. Shopping and Checkout
 
@@ -167,6 +167,12 @@ Include:
 - Remove item.
 - Update quantity.
 - Order summary.
+
+Implemented:
+- Product-detail add-to-bag, a responsive shopping bag, quantity updates/removal and a header item count.
+- Guest carts persist locally with variant IDs and quantities only. Prices, line subtotals and availability are requested from the backend.
+- Signed-in customer carts persist on the backend. On sign-in, guest quantities merge by variant; a merge ID prevents duplicate quantities if the request is retried.
+- Ready-stock, pre-order, mixed fulfillment, stock conflicts and unavailable items are shown distinctly.
 
 ### Checkout
 
@@ -185,6 +191,10 @@ The frontend must clearly distinguish pending payments from confirmed payments.
 
 Do not claim payment success until the backend confirms it.
 
+Phase 4 checkout is customer-account-only and collects contact details plus a Nairobi street/estate address, area and building/landmark. The backend loads the persisted customer cart, recalculates item prices and totals, validates stock and creates the order. The order is pending confirmation; ready stock is reserved and may be released by cancelling the pending order. No payment is taken in this phase.
+
+Nairobi delivery pricing has not been agreed. Checkout displays the backend-calculated item subtotal and labels the delivery fee and final total as pending; it does not invent a delivery charge. Payment methods and payment confirmation remain Phase 6 work.
+
 ## 6. Authentication
 
 Pages:
@@ -201,13 +211,13 @@ Implemented:
 - The public registration form cannot select or submit roles; registration always creates a `CUSTOMER`.
 - The signed-in dashboard layouts provide a CSRF-protected sign-out action.
 
-Not implemented in this phase: forgot/reset password, customer profile editing, order/account dashboard functionality, admin dashboard functionality, and operations workflows. Dashboards remain Phase 5 work.
+Not implemented: forgot/reset password, customer profile editing, customer dashboard overview and other account management, admin dashboard functionality, and operations workflows. The initial customer order-history list is implemented in Phase 4; dashboards and fulfilment workflows remain Phase 5 work.
 
 ## 7. Customer Dashboard
 
 Pages:
 - Dashboard overview.
-- My orders.
+- My orders (Phase 4 order-history foundation).
 - Order details.
 - Order tracking.
 - My profile.
@@ -326,9 +336,10 @@ Phase 3: Authentication, users and customer accounts
 - Customer account profile foundation through the authenticated `/api/auth/me` response. Profile editing and account dashboard features remain future work.
 
 Phase 4: Cart, checkout and order management
-- Shopping cart.
-- Checkout.
-- Customer order history and order-related storefront flows.
+- Product-detail add-to-bag and persisted guest/customer carts.
+- Authenticated Nairobi checkout and server-authoritative order creation.
+- Customer order history and cancellation of pending orders.
+- Delivery fee/final total remain pending until business pricing is agreed; payments remain Phase 6.
 
 Phase 5: Dashboards and operations
 - Customer dashboard.

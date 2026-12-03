@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { PageContainer } from '../components/common/PageContainer'
+import {
+  cancelCustomerOrder,
+  getCustomerOrders,
+} from '../services/cart'
+import type { CustomerOrder } from '../services/cart'
+
+function formatKes(amount: number) {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 2,
+  }).format(amount)
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat('en-KE', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value))
+}
+
+export function CustomerOrdersPage() {
+  const [orders, setOrders] = useState<CustomerOrder[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [cancelPrompt, setCancelPrompt] = useState<string | null>(null)
+  const [busyReference, setBusyReference] = useState<string | null>(null)
+
+  const loadOrders = useCallback(async () => {
+    try {
+      const currentOrders = await getCustomerOrders()
+      setOrders(currentOrders)
+      setError('')
+    } catch (loadError: unknown) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : 'We could not load your order history.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      try {
+        const currentOrders = await getCustomerOrders()
+        if (active) {
+          setOrders(currentOrders)
+          setError('')
+        }
+      } catch (loadError: unknown) {
+        if (active) {
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : 'We could not load your order history.',
+          )
+        }
+      } finally {
+        if (active) setIsLoading(false)
+      }
+    }
+    void load()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const cancelOrder = async (reference: string) => {
+    setBusyReference(reference)
+    setError('')
+    try {
+      const cancelled = await cancelCustomerOrder(reference)
+      setOrders((current) =>
+        current.map((order) =>
+          order.orderReference === reference ? cancelled : order,
+        ),
+      )
+      setCancelPrompt(null)
+    } catch (cancelError: unknown) {
+      setError(
+        cancelError instanceof Error
+          ? cancelError.message
+          : 'We could not cancel this order.',
+      )
+    } finally {
+      setBusyReference(null)
+    }
+  }
+
+  return (
+    <section className="py-10 sm:px-6 sm:py-12">
+      <PageContainer>
+        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
+          Your account
+        </p>
+        <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
+          My orders
+        </h1>
+        <p className="mt-3 text-sm leading-6 text-mocha">
+          Orders and their current confirmation status are shown here.
+        </p>
+
+        {error && (
+          <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-4 border border-error/30 bg-white/70 p-4 text-sm text-error">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void loadOrders()}
+              className="font-semibold underline"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {isLoading ? (
+          <p role="status" className="py-16 text-center text-sm text-mocha">
+            Loading your orders…
+          </p>
+        ) : orders.length === 0 ? (
+          <div className="mt-8 border border-sand/50 bg-white/60 p-8 text-center">
+            <p className="font-display text-2xl text-brown">No orders yet</p>
+            <p className="mt-3 text-sm text-mocha">
+              Your placed orders will appear here.
+            </p>
+            <Link
+              to="/shop"
+              className="mt-6 inline-flex min-h-11 items-center rounded-full bg-brown px-6 text-sm font-semibold text-cream hover:bg-mocha"
+            >
+              Browse the collection
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-8 space-y-5">
+            {orders.map((order) => (
+              <article
+                key={order.orderReference}
+                className="border border-sand/50 bg-white/60 p-5 sm:p-7"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-sand/40 pb-4">
+                  <div>
+                    <h2 className="font-semibold text-brown">
+                      Order {order.orderReference}
+                    </h2>
+                    <p className="mt-1 text-xs text-mocha">
+                      Placed {formatDate(order.createdAt)}
+                    </p>
+                  </div>
+                  <span className="border border-sand/70 px-3 py-1 text-xs font-semibold text-brown">
+                    {order.status === 'CANCELLED'
+                      ? 'Cancelled'
+                      : 'Pending confirmation'}
+                  </span>
+                </div>
+
+                <ul className="divide-y divide-sand/30">
+                  {order.items.map((item, index) => (
+                    <li
+                      key={`${item.sku}-${item.fulfillmentType}-${index}`}
+                      className="flex flex-wrap justify-between gap-3 py-3 text-sm"
+                    >
+                      <span>
+                        {item.productName}
+                        {item.sizeLabel ? ` · Size ${item.sizeLabel}` : ''}
+                        {item.colorName ? ` · ${item.colorName}` : ''}
+                        {' · '}
+                        {item.quantity}
+                        {item.fulfillmentType === 'PREORDER' && (
+                          <span className="ml-2 text-xs text-mocha">Pre-order</span>
+                        )}
+                      </span>
+                      <span className="font-medium text-brown">
+                        {formatKes(item.lineTotalKes)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-sand/40 pt-4">
+                  <div className="text-sm">
+                    <span className="text-mocha">Items subtotal </span>
+                    <span className="font-semibold text-brown">
+                      {formatKes(order.itemSubtotalKes)}
+                    </span>
+                    <p className="mt-1 text-xs text-mocha">
+                      Delivery fee and final total are pending confirmation.
+                    </p>
+                  </div>
+                  {order.status === 'PENDING_CONFIRMATION' && (
+                    cancelPrompt === order.orderReference ? (
+                      <div className="flex items-center gap-3 text-sm">
+                        <span>Cancel this order?</span>
+                        <button
+                          type="button"
+                          disabled={busyReference === order.orderReference}
+                          onClick={() => void cancelOrder(order.orderReference)}
+                          className="font-semibold text-error underline disabled:opacity-50"
+                        >
+                          {busyReference === order.orderReference ? 'Cancelling…' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCancelPrompt(null)}
+                          className="text-mocha underline"
+                        >
+                          Keep order
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setCancelPrompt(order.orderReference)}
+                        className="text-sm font-semibold text-error underline decoration-error/40 underline-offset-4"
+                      >
+                        Cancel order
+                      </button>
+                    )
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </PageContainer>
+    </section>
+  )
+}
