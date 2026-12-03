@@ -75,7 +75,7 @@ export function AppRouter() {
           </Route>
         </Route>
 
-        <Route element={<RequireRole roles={['OPERATIONS', 'ADMIN']} />}>
+        <Route element={<RequireRole roles={['OPERATIONS']} />}>
           <Route
             path="/operations"
             element={

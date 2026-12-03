@@ -59,11 +59,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const logout = async () => {
-    await logoutRequest()
-    setUser(null)
-    setInitializationError(null)
+    try {
+      await logoutRequest()
+    } finally {
+      setUser(null)
+      setInitializationError(null)
+    }
   }
-
   return (
     <AuthContext.Provider
       value={{
