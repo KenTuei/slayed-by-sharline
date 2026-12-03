@@ -9,7 +9,7 @@ The business sells shoes and handbags through an online storefront.
 The launch product scope is limited to:
 - Women's shoes
 - Men's shoes
-- Unisex sporty footwear
+- Sporty footwear
 - Handbags
 
 Slayed By Sharline does not sell clothing or unrelated fashion categories at launch.
@@ -25,10 +25,10 @@ This is a real business application, not a demonstration project. Prioritise rel
 Initial product categories:
 - Women's shoes
 - Men's shoes
-- Unisex sporty footwear
+- Sporty footwear
 - Handbags
 
-The platform must preserve the distinction between women's, men's and unisex footwear where it affects shopping, sizing, filtering or editorial presentation.
+Keep women's and men's shoes as separate categories. Sporty footwear is its own category and must not be labelled or marketed as "Unisex" on the storefront.
 
 Initial market:
 - Nairobi, Kenya
@@ -53,7 +53,7 @@ Do not prioritise China import management, supplier management or international 
 
 ### Personal Orders — Separate Enquiry Service
 
-Personal Orders is a separate service for customers requesting items outside the regular catalogue. It does not expand the catalogue, which remains limited to women's shoes, men's shoes, unisex sporty footwear and handbags.
+Personal Orders is a separate service for customers requesting items outside the regular catalogue. It does not expand the catalogue, which remains limited to women's shoes, men's shoes, sporty footwear and handbags.
 
 - Provide a separate Personal Orders link in the main storefront navigation; do not present it as a product category or include it in catalogue filters.
 - The request form collects the customer's full name, phone number, email address and a description of the requested item. Phone number is required. Customers may optionally provide a reference image or product URL.
@@ -63,9 +63,9 @@ Personal Orders is a separate service for customers requesting items outside the
 - Initial delivery operations remain focused within Nairobi. Any expansion must be discussed separately.
 - Notify the admin through the admin dashboard and send an email notification to the business when a request is submitted. The admin reviews requests and contacts customers by phone or email.
 
-Do not imply that an enquiry confirms availability, price, purchase, shipping or delivery. Request records must remain distinct from catalogue products and confirmed orders. The implementation sequence and any detailed request lifecycle remain to be planned.
+Do not imply that an enquiry confirms availability, price, purchase, shipping or delivery. Request records must remain distinct from catalogue products and confirmed orders. The initial backend increment provides enquiry submission and persistence; further workflow and operations must be planned separately.
 
-Current frontend status: the Personal Orders navigation link and request form are implemented with client-side validation and a mock confirmation. Submissions are not saved or sent. The backend API, admin request management and business email notification remain unimplemented.
+Current status: the Personal Orders navigation link and request form are connected to the validated `POST /api/personal-orders` endpoint. Enquiries are stored in PostgreSQL, and the form displays server confirmation, validation errors and connection failures. The API accepts an optional HTTP(S) reference URL; image uploads, admin request management and business email notification are not implemented.
 
 ## 3. Technology Stack
 
@@ -78,12 +78,13 @@ Frontend:
 
 Backend:
 - Java
-- Spring Boot
+- Spring Boot 4.2.0 (Java 21)
 - Spring Web
 - Spring Data JPA
 - Spring Security
 - Bean Validation
 - Maven
+- Flyway database migrations
 
 Database:
 - PostgreSQL
@@ -376,58 +377,47 @@ Prioritise:
 
 ## 11. Development Strategy
 
-Build incrementally in phases.
+Build incrementally in the following aligned seven-phase roadmap.
 
-Phase 1: Project foundation
-- Frontend structure.
-- Spring Boot project.
-- PostgreSQL connection.
-- Environment configuration.
-- Basic API health check.
+Phase 1: Foundation and design system
+- Frontend structure, shared styles, design tokens, routing, layouts and navigation.
+- Spring Boot project, PostgreSQL configuration, environment setup and API health check.
 
-Phase 2: Authentication and users
-- Registration.
-- Login.
-- JWT authentication.
-- Role-based access.
+Phase 2: Storefront and product catalogue
+- Homepage and public storefront.
+- Product catalogue, categories, search and filtering.
+- Product images, variants and inventory data/APIs to support browsing.
+- Category pages and product details using approved product information and photography.
 
-Phase 3: Product catalogue
-- Categories.
-- Products.
-- Product images.
-- Variants.
-- Inventory.
+Phase 3: Authentication, users and customer accounts
+- User and role models.
+- Registration and login.
+- Secure password hashing and JWT authentication.
+- Role-based access control.
+- Customer account profile foundations.
 
-Phase 4: Customer shopping
-- Storefront.
-- Product details.
-- Shopping cart.
-- Checkout.
+Phase 4: Cart, checkout and order management
+- Shopping cart and checkout.
+- Order creation and processing.
+- Stock updates and order history.
 
-Phase 5: Order management
-- Order creation.
-- Order processing.
-- Stock updates.
-- Order history.
+Phase 5: Dashboards and operations
+- Customer dashboard.
+- Super Admin dashboard.
+- Operations dashboard and fulfilment workflows.
+- Product, inventory, order, customer and staff management, as appropriate to each role.
 
-Phase 6: Dashboards
-- Super Admin.
-- Operations.
-- Customer.
+Phase 6: Payments, delivery and notifications
+- Payment integration and verified payment callbacks.
+- Delivery management and customer notifications.
 
-Phase 7: Payments and deliveries
-- Payment integration.
-- Delivery management.
-- Customer notifications.
+Phase 7: Testing, accessibility, performance and deployment
+- Backend and frontend tests.
+- Security checks and responsive/accessibility validation.
+- Performance optimisation.
+- Production configuration and deployment.
 
-Phase 8: Testing and deployment
-- Backend tests.
-- Frontend tests.
-- Security checks.
-- Production configuration.
-- Deployment.
-
-Personal Orders is an agreed, planned cross-cutting feature requiring a storefront enquiry flow, admin review and business email notification. Its implementation phase and sequencing have not yet been assigned. Preserve the existing roadmap until that sequencing is agreed; do not model an enquiry as a catalogue item or order.
+Personal Orders remains a separate cross-cutting enquiry service, not a catalogue category, product or confirmed order. Its storefront form and initial persistence endpoint are implemented; admin review, business email notifications and image uploads remain outstanding and must be sequenced as separate feature work. The presence of notifications in Phase 6 does not by itself complete Personal Orders notifications.
 
 ## 12. Important Development Rules
 
@@ -466,31 +456,27 @@ slayed-by-sharline/
 └── README.md
 
 Frontend:
-- Vite + React + TypeScript scaffold created.
-- ESLint selected.
-- Tailwind CSS v4 installation and configuration are in progress.
+- Vite + React + TypeScript application with ESLint and Tailwind CSS v4.
 - Development server runs at http://localhost:5173.
+- Homepage, shared storefront layout, category navigation and Personal Orders form are implemented.
+- Shop and category pages call the public catalogue APIs and provide loading, error and empty states.
+- The sporty-footwear route uses `/shop/sporty-footwear`; the previous `/shop/sporty-unisex` URL redirects to it.
+- The catalogue database currently contains categories but no real products. Product details, search, sorting and size/colour/price filters are not yet implemented in the storefront.
 
 Backend:
-- Not yet initialised.
-- Spring Boot and Java will be used.
-- PostgreSQL will be the database.
+- Spring Boot 4.2.0 / Java 21 Maven project initialized in `backend/`.
+- PostgreSQL connection settings are environment-driven; a local Docker Compose database service is provided.
+- PostgreSQL connectivity and Flyway migrations have been verified against PostgreSQL.
+- Personal Orders submissions are validated and persisted through `POST /api/personal-orders`.
+- The catalogue schema and four launch categories are managed by Flyway. Public read APIs provide categories, paginated product listings, product details and curated combinations.
+- Catalogue and Personal Orders integration tests have passed against PostgreSQL.
+- Catalogue APIs currently have no real product records to return. Product search and size, colour and price filtering are not implemented.
+- Admin request management, business email notifications and reference image uploads remain outstanding.
 
 Deployment:
 - Not yet configured.
 - No domain will be purchased until the website is ready for deployment.
 
-## 14. Immediate Next Task
+## 14. Next Implementation Increment
 
-Focus on setting up the Spring Boot backend.
-
-Before writing code:
-1. Inspect the existing repository structure.
-2. Check the installed Java and Maven versions.
-3. Recommend an appropriate Spring Boot version compatible with the installed Java version.
-4. Create the initial Spring Boot project in the existing backend/ directory.
-5. Configure PostgreSQL support.
-6. Create a basic health-check endpoint.
-7. Explain each major dependency and configuration.
-
-Do not start building all business modules yet. First establish a clean, working backend foundation.
+Continue Phase 2 using approved product information and photography; do not invent products, prices, sizes, colours or stock. Complete the public storefront by adding catalogue search and agreed filters, then product-detail and curated-combination pages backed by the existing APIs. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.

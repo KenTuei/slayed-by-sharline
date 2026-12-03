@@ -7,7 +7,7 @@ Slayed By Sharline is a modern online fashion boutique based in Nairobi, Kenya.
 The business sells only:
 - Women's shoes
 - Men's shoes
-- Unisex sporty footwear
+- Sporty footwear
 - Handbags
 
 Do not present the storefront as a women's-shoes-only business. Do not introduce clothing or unrelated fashion categories.
@@ -105,13 +105,13 @@ Make clear that submitting a request does not confirm a purchase. Pricing, avail
 
 Do not display Personal Orders in shop-by-category cards, catalogue filters or category pages. Do not invent prices, availability, sourcing commitments, shipping terms or delivery times.
 
-The customer-facing navigation and request form are implemented as a frontend prototype with client-side validation and a mock confirmation. Submissions are not saved or sent. Backend submission, admin request review and business email notification remain planned and are not implemented.
+The customer-facing navigation and request form are connected to `POST /api/personal-orders`, with client-side and server-side validation, submission feedback and an explicit enquiry-not-purchase confirmation. In local development, Vite proxies `/api` requests to the backend; `VITE_API_BASE_URL` can be set when the frontend and API are hosted separately. The API currently accepts an optional HTTP(S) reference URL; image uploads, admin request review and business email notification remain unimplemented.
 
 ### Shop Page
 
 Include:
 - Product grid.
-- Category navigation for women's shoes, men's shoes, sporty/unisex footwear and handbags.
+- Category navigation for women's shoes, men's shoes, sporty footwear and handbags.
 - Search.
 - Sorting.
 - Price filtering.
@@ -127,10 +127,12 @@ Include:
 Separate collections for:
 - Women's shoes
 - Men's shoes
-- Unisex sporty footwear
+- Sporty footwear
 - Handbags
 
-Each category should have relevant filters. Shoes should expose applicable size, colour, style and availability options. Unisex products must communicate sizing clearly, including the sizing convention used.
+Each category should have relevant filters. Shoes should expose applicable size, colour, style and availability options. Sporty footwear must use supplier-provided sizing conventions and must not be labelled "Unisex" on the storefront.
+
+The shop and category routes are connected to the public category and product-list APIs. They display loading, connection-error and empty-catalogue states. The current product list supports category filtering only; search, sorting and size, colour and price filters remain to be implemented. No real product records have been entered yet, so the empty state is expected until approved catalogue data is available. The sporty-footwear URL is `/shop/sporty-footwear`; `/shop/sporty-unisex` redirects to the approved slug.
 
 ### Product Details
 
@@ -138,7 +140,7 @@ Include:
 - Multiple product images.
 - Product name.
 - Price in KES.
-- Audience/category: women's, men's or unisex where applicable.
+- Category: women's shoes, men's shoes, sporty footwear or handbags.
 - Product description.
 - Available sizes where applicable.
 - Available colours.
@@ -302,46 +304,43 @@ The exact structure may be adjusted when justified.
 
 ## 12. Development Phases
 
-Phase 1:
-- Design system.
-- Global styles.
-- Routing.
-- Shared layouts.
-- Navigation.
+The frontend follows the aligned seven-phase project roadmap.
 
-Phase 2:
+Phase 1: Foundation and design system
+- Design system and global styles.
+- Routing, shared layouts and navigation.
+
+Phase 2: Storefront and product catalogue
 - Homepage.
-- Product catalogue.
-- Category pages.
-- Product details.
+- Product catalogue and category pages.
+- Product detail pages.
+- Coordinate catalogue interfaces with the backend product, category, image, variant and inventory APIs.
 
-Phase 3:
-- Cart.
+Phase 3: Authentication, users and customer accounts
+- Registration and login.
+- Authentication-aware routes and role-aware interfaces.
+- Customer account profile foundations.
+
+Phase 4: Cart, checkout and order management
+- Shopping cart.
 - Checkout.
-- Authentication.
+- Customer order history and order-related storefront flows.
 
-Phase 4:
+Phase 5: Dashboards and operations
 - Customer dashboard.
-
-Phase 5:
 - Super Admin dashboard.
-
-Phase 6:
 - Operations dashboard.
 
-Phase 7:
-- Backend integration.
-- Payments.
-- Order tracking.
-- Notifications.
+Phase 6: Payments, delivery and notifications
+- Backend integration for payment and delivery workflows.
+- Order tracking and customer notifications.
 
-Phase 8:
-- Responsive testing.
-- Accessibility.
+Phase 7: Testing, accessibility, performance and deployment
+- Responsive and accessibility testing.
 - Performance optimisation.
-- Production preparation.
+- Production preparation and deployment.
 
-Personal Orders is an agreed planned feature spanning the storefront request form, admin review and business email notification. Its implementation phase and sequencing have not yet been assigned; keep the existing phase plan intact until they are agreed. Enquiries must remain distinct from catalogue products and confirmed orders.
+Personal Orders remains a separate cross-cutting enquiry service, not a catalogue category or order. The storefront form and initial request API are implemented; admin review, business email notification and image uploads remain outstanding and require separate sequencing. Phase 6 notification work does not automatically include Personal Orders business notifications.
 
 ## 13. Motion & Interaction Design Direction
 

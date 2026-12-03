@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import {
+  PersonalOrderSubmissionError,
+  submitPersonalOrderRequest,
+} from '../services/personalOrders'
 
 interface PersonalOrderFormValues {
   fullName: string
@@ -10,8 +14,16 @@ interface PersonalOrderFormValues {
   referenceUrl: string
 }
 
-type PersonalOrderField = keyof PersonalOrderFormValues | 'referenceImage'
+type PersonalOrderField = keyof PersonalOrderFormValues
 type PersonalOrderErrors = Partial<Record<PersonalOrderField, string>>
+
+const apiFieldToFormField: Record<string, PersonalOrderField> = {
+  fullName: 'fullName',
+  phoneNumber: 'phone',
+  email: 'email',
+  description: 'description',
+  referenceUrl: 'referenceUrl',
+}
 
 const initialFormValues: PersonalOrderFormValues = {
   fullName: '',
@@ -34,10 +46,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   )
 }
 
-function validateForm(
-  values: PersonalOrderFormValues,
-  referenceImage: File | null,
-): PersonalOrderErrors {
+function validateForm(values: PersonalOrderFormValues): PersonalOrderErrors {
   const errors: PersonalOrderErrors = {}
   const email = values.email.trim()
   const referenceUrl = values.referenceUrl.trim()
@@ -69,18 +78,16 @@ function validateForm(
     }
   }
 
-  if (referenceImage && !referenceImage.type.startsWith('image/')) {
-    errors.referenceImage = 'Choose an image file.'
-  }
-
   return errors
 }
 
 export function PersonalOrdersPage() {
   const [values, setValues] = useState(initialFormValues)
-  const [referenceImage, setReferenceImage] = useState<File | null>(null)
   const [errors, setErrors] = useState<PersonalOrderErrors>({})
   const [submitted, setSubmitted] = useState(false)
+  const [submittedMessage, setSubmittedMessage] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const updateField = <Field extends keyof PersonalOrderFormValues>(
     field: Field,
@@ -88,22 +95,53 @@ export function PersonalOrdersPage() {
   ) => {
     setValues((currentValues) => ({ ...currentValues, [field]: value }))
     setErrors((currentErrors) => ({ ...currentErrors, [field]: undefined }))
+    setSubmitError('')
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const formErrors = validateForm(values, referenceImage)
+    const formErrors = validateForm(values)
     setErrors(formErrors)
 
-    if (Object.keys(formErrors).length === 0) {
+    if (Object.keys(formErrors).length > 0) return
+
+    setSubmitError('')
+    setIsSubmitting(true)
+
+    try {
+      const response = await submitPersonalOrderRequest({
+        fullName: values.fullName.trim(),
+        phoneNumber: values.phone.trim(),
+        email: values.email.trim(),
+        description: values.description.trim(),
+        referenceUrl: values.referenceUrl.trim(),
+      })
+      setSubmittedMessage(response.message)
       setSubmitted(true)
+    } catch (error: unknown) {
+      if (error instanceof PersonalOrderSubmissionError) {
+        const fieldErrors: PersonalOrderErrors = {}
+        Object.entries(error.fieldErrors).forEach(([field, message]) => {
+          const formField = apiFieldToFormField[field]
+          if (formField) fieldErrors[formField] = message
+        })
+        setErrors(fieldErrors)
+        setSubmitError(error.message)
+      } else if (error instanceof Error) {
+        setSubmitError(error.message)
+      } else {
+        setSubmitError('We could not submit your request. Please try again.')
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
   const startAnotherRequest = () => {
     setValues(initialFormValues)
-    setReferenceImage(null)
     setErrors({})
+    setSubmitError('')
+    setSubmittedMessage('')
     setSubmitted(false)
   }
 
@@ -153,14 +191,13 @@ export function PersonalOrdersPage() {
                 className="py-4 text-center sm:py-8"
               >
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-                  Demo confirmation
+                  Enquiry received
                 </p>
                 <h2 className="mt-3 font-display text-3xl text-brown">
-                  Your request is ready
+                  Thank you for your enquiry
                 </h2>
                 <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-mocha">
-                  This is a mock submission only. Your details and any selected
-                  image have not been saved or sent.
+                  {submittedMessage}
                 </p>
                 <button
                   type="button"
@@ -179,12 +216,13 @@ export function PersonalOrdersPage() {
                   Fields marked with <span className="font-semibold">*</span>{' '}
                   are required.
                 </p>
-                <p className="mt-1 text-xs leading-5 text-mocha/80">
-                  Prototype only: submitting this form will not save or send
-                  your request.
-                </p>
 
-                <form className="mt-6 space-y-5" noValidate onSubmit={handleSubmit}>
+                <form
+                  className="mt-6 space-y-5"
+                  noValidate
+                  onSubmit={handleSubmit}
+                  aria-busy={isSubmitting}
+                >
                   <div>
                     <label
                       htmlFor="personal-order-full-name"
@@ -197,6 +235,7 @@ export function PersonalOrdersPage() {
                       name="fullName"
                       type="text"
                       autoComplete="name"
+                      maxLength={150}
                       value={values.fullName}
                       onChange={(event) =>
                         updateField('fullName', event.currentTarget.value)
@@ -226,6 +265,7 @@ export function PersonalOrdersPage() {
                         name="phone"
                         type="tel"
                         autoComplete="tel"
+                        maxLength={32}
                         value={values.phone}
                         onChange={(event) =>
                           updateField('phone', event.currentTarget.value)
@@ -254,6 +294,7 @@ export function PersonalOrdersPage() {
                         name="email"
                         type="email"
                         autoComplete="email"
+                        maxLength={254}
                         value={values.email}
                         onChange={(event) =>
                           updateField('email', event.currentTarget.value)
@@ -283,6 +324,7 @@ export function PersonalOrdersPage() {
                       id="personal-order-description"
                       name="description"
                       rows={5}
+                      maxLength={2000}
                       value={values.description}
                       onChange={(event) =>
                         updateField('description', event.currentTarget.value)
@@ -308,44 +350,10 @@ export function PersonalOrdersPage() {
                         (optional)
                       </span>
                     </legend>
-                    <div>
-                      <label
-                        htmlFor="personal-order-reference-image"
-                        className="text-sm font-medium text-brown"
-                      >
-                        Product image
-                      </label>
-                      <input
-                        id="personal-order-reference-image"
-                        name="referenceImage"
-                        type="file"
-                        accept="image/*"
-                        onChange={(event) => {
-                          const file = event.currentTarget.files?.[0] ?? null
-                          setReferenceImage(file)
-                          setErrors((currentErrors) => ({
-                            ...currentErrors,
-                            referenceImage: undefined,
-                          }))
-                        }}
-                        aria-invalid={Boolean(errors.referenceImage)}
-                        aria-describedby={
-                          errors.referenceImage
-                            ? 'personal-order-reference-image-error'
-                            : undefined
-                        }
-                        className="mt-2 block w-full text-sm text-mocha file:mr-4 file:rounded-full file:border-0 file:bg-beige file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-brown hover:file:bg-sand/50"
-                      />
-                      <FieldError
-                        id="personal-order-reference-image-error"
-                        message={errors.referenceImage}
-                      />
-                      {referenceImage && (
-                        <p className="mt-2 text-xs text-mocha">
-                          Selected file: {referenceImage.name}
-                        </p>
-                      )}
-                    </div>
+                    <p className="text-sm leading-6 text-mocha">
+                      Image uploads are not available yet. If you have a
+                      reference, paste a product link below.
+                    </p>
 
                     <div>
                       <label
@@ -360,6 +368,7 @@ export function PersonalOrdersPage() {
                         type="url"
                         inputMode="url"
                         autoComplete="url"
+                        maxLength={2048}
                         placeholder="https://"
                         value={values.referenceUrl}
                         onChange={(event) =>
@@ -380,11 +389,17 @@ export function PersonalOrdersPage() {
                     </div>
                   </fieldset>
 
+                  {submitError && (
+                    <p role="alert" className="text-sm leading-6 text-error">
+                      {submitError}
+                    </p>
+                  )}
                   <button
                     type="submit"
-                    className="inline-flex min-h-12 items-center justify-center rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream transition-colors hover:bg-mocha"
+                    disabled={isSubmitting}
+                    className="inline-flex min-h-12 items-center justify-center rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream transition-colors hover:bg-mocha disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    Submit request
+                    {isSubmitting ? 'Sending enquiry…' : 'Submit request'}
                   </button>
                 </form>
               </>

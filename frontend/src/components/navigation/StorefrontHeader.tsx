@@ -4,7 +4,7 @@ import { NavLink } from 'react-router-dom'
 const navigation = [
   { label: "Women's Shoes", to: '/shop/womens-shoes' },
   { label: "Men's Shoes", to: '/shop/mens-shoes' },
-  { label: 'Sporty Footwear', to: '/shop/sporty-unisex' },
+  { label: 'Sporty Footwear', to: '/shop/sporty-footwear' },
   { label: 'Handbags', to: '/shop/handbags' },
   { label: 'Combos', to: '/combos' },
   { label: 'New Arrivals', to: '/new-arrivals' },
