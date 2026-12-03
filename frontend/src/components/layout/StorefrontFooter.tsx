@@ -15,7 +15,7 @@ export function StorefrontFooter() {
         <nav aria-label="Shop links" className="grid gap-2 text-sm">
           <Link to="/shop/womens-shoes">Women&apos;s Shoes</Link>
           <Link to="/shop/mens-shoes">Men&apos;s Shoes</Link>
-          <Link to="/shop/sporty-unisex">Sporty Footwear</Link>
+          <Link to="/shop/sporty-footwear">Sporty Footwear</Link>
           <Link to="/shop/handbags">Handbags</Link>
         </nav>
         <nav aria-label="Customer links" className="grid gap-2 text-sm">

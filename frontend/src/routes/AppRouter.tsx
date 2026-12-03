@@ -1,7 +1,8 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { PlaceholderPage } from '../components/common/PlaceholderPage'
 import { DashboardLayout } from '../layouts/DashboardLayout'
 import { StorefrontLayout } from '../layouts/StorefrontLayout'
+import { CataloguePage } from '../pages/CataloguePage'
 import { HomePage } from '../pages/HomePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
@@ -89,11 +90,12 @@ export function AppRouter() {
         <Route element={<StorefrontLayout />}>
           <Route index element={<HomePage />} />
           <Route path="personal-orders" element={<PersonalOrdersPage />} />
-          <Route path="shop" element={<StorefrontPlaceholder title="Shop" description="Browse women's shoes, men's shoes, sporty footwear, and handbags." />} />
-          <Route path="shop/womens-shoes" element={<StorefrontPlaceholder title="Women's Shoes" description="Women's footwear catalogue and filters." />} />
-          <Route path="shop/mens-shoes" element={<StorefrontPlaceholder title="Men's Shoes" description="Men's footwear catalogue and filters." />} />
-          <Route path="shop/sporty-unisex" element={<StorefrontPlaceholder title="Sporty Footwear" description="Sporty footwear catalogue and sizing guidance." />} />
-          <Route path="shop/handbags" element={<StorefrontPlaceholder title="Handbags" description="Handbag catalogue and category-specific filters." />} />
+          <Route path="shop" element={<CataloguePage />} />
+          <Route
+            path="shop/sporty-unisex"
+            element={<Navigate to="/shop/sporty-footwear" replace />}
+          />
+          <Route path="shop/:categorySlug" element={<CataloguePage />} />
           <Route path="combos" element={<StorefrontPlaceholder title="Curated Combos" description="Complementary shoe-and-handbag combinations." />} />
           <Route path="new-arrivals" element={<StorefrontPlaceholder title="New Arrivals" description="Recently added shoes and handbags." />} />
           <Route path="search" element={<StorefrontPlaceholder title="Search" description="Search the Slayed By Sharline catalogue." />} />

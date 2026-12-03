@@ -1,6 +1,12 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+
+const GlobalReachSection = lazy(() =>
+  import('../components/homepage/GlobalReachSection').then((module) => ({
+    default: module.GlobalReachSection,
+  })),
+)
 
 const heroSlides = [
   {
@@ -47,7 +53,7 @@ const categories = [
   {
     title: 'Sporty Footwear',
     description: 'Everyday movement, made for everyone.',
-    to: '/shop/sporty-unisex',
+    to: '/shop/sporty-footwear',
     image:
       'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=1000&q=85',
     imageAlt: 'White and orange athletic shoes',
@@ -63,6 +69,59 @@ const categories = [
     position: 'center',
   },
 ]
+
+function DeferredGlobalReachSection() {
+  const sectionPlaceholder = useRef<HTMLDivElement>(null)
+  const [shouldLoad, setShouldLoad] = useState(
+    () => !('IntersectionObserver' in window),
+  )
+
+  useEffect(() => {
+    const placeholder = sectionPlaceholder.current
+    if (!placeholder) {
+      return
+    }
+
+    if (!('IntersectionObserver' in window)) {
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          observer.disconnect()
+          setShouldLoad(true)
+        }
+      },
+      { rootMargin: '240px 0px' },
+    )
+    observer.observe(placeholder)
+
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div ref={sectionPlaceholder}>
+      {shouldLoad ? (
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="min-h-[40rem] bg-beige/55 md:min-h-[50rem]"
+            />
+          }
+        >
+          <GlobalReachSection />
+        </Suspense>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="min-h-[40rem] bg-beige/55 md:min-h-[50rem]"
+        />
+      )}
+    </div>
+  )
+}
 
 export function HomePage() {
   const [activeHeroSlide, setActiveHeroSlide] = useState(0)
@@ -423,6 +482,8 @@ export function HomePage() {
           </p>
         </PageContainer>
       </section>
+
+      <DeferredGlobalReachSection />
     </>
   )
 }
