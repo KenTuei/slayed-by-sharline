@@ -484,9 +484,13 @@ Backend:
 - Personal Orders submissions are validated and persisted through `POST /api/personal-orders`.
 - The catalogue schema and four launch categories are managed by Flyway. Public read APIs provide categories, paginated product listings, product details and curated combinations.
 - Public product-list APIs support search, sorting, pagination, and category, size, colour, price and availability filters. Controller and service tests cover request forwarding and invalid filter/sort inputs.
-- Flyway migration V3 creates normalized user accounts and role assignments without modifying the existing catalogue migrations.
+- Flyway migrations V3-V5 create normalized customer accounts, persisted customer carts and orders, and idempotent guest-cart merge records without modifying the earlier catalogue migrations.
 - Authentication, customer-only registration, JWT cookie handling, CSRF, initial admin provisioning and role-based API access are implemented. PostgreSQL integration coverage exercises registration, sign-in, `/me`, logout, and CSRF-protected Personal Orders submissions.
-- The complete backend suite passes with PostgreSQL integration tests enabled: 28 tests, no failures, errors or skips. Flyway applies migration V3 and Hibernate validates the account schema.
+- Customer carts persist per account. Guest carts persist in browser storage with variant IDs and quantities only; the backend supplies current prices and availability, then merges a guest cart into the signed-in customer cart once.
+- Cart and order APIs derive prices from current product variants. Order creation locks and validates stock transactionally, reserves ready-stock quantities, permits pre-orders only when enabled for that variant, and stores order-item price snapshots.
+- Customers can submit orders with Nairobi contact and delivery details and view or cancel their own pending orders. Cancelling a pending order restores its ready-stock reservation.
+- Until Nairobi delivery pricing is agreed, orders record the server-calculated item subtotal while delivery fee and final order total remain unset. Checkout does not take payment; payment integration remains Phase 6 work.
+- The Phase 4 PostgreSQL integration test verifies cart merging, current-price calculation, pre-order handling, stock reservation and release, and customer-scoped order history.
 - Configure local backend secrets in the ignored `backend/.env`; Spring loads it when present. Do not copy real values into tracked files.
 - Live HTTP checks confirmed Spring Boot health, all four categories and filtered product-list responses through the Vite development proxy to PostgreSQL.
 - Catalogue APIs currently have no approved real product records to return.
@@ -498,4 +502,4 @@ Deployment:
 
 ## 14. Next Implementation Increment
 
-Phase 2 storefront implementation and database/API integration verification are complete. The storefront remains empty until approved product information and photography are supplied; do not invent products, prices, sizes, colours or stock. Phase 3 authentication and account foundations are implemented; customer/admin/operations dashboard functionality remains Phase 5. The next roadmap phase is Phase 4: cart, checkout and order management. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.
+Phase 2 storefront implementation, Phase 3 authentication, and Phase 4 cart, checkout and order-history foundations are implemented. The storefront remains empty until approved product information and photography are supplied; do not invent products, prices, sizes, colours or stock. Customer, admin and operations dashboards and fulfilment workflows remain Phase 5. Payment integrations, delivery pricing and notifications remain Phase 6. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.

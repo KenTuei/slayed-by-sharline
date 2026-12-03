@@ -5,7 +5,10 @@ import { DashboardLayout } from '../layouts/DashboardLayout'
 import { StorefrontLayout } from '../layouts/StorefrontLayout'
 import { AuthPage } from '../pages/AuthPage'
 import { CataloguePage } from '../pages/CataloguePage'
+import { CartPage } from '../pages/CartPage'
+import { CheckoutPage } from '../pages/CheckoutPage'
 import { CuratedCombinationsPage } from '../pages/CuratedCombinationsPage'
+import { CustomerOrdersPage } from '../pages/CustomerOrdersPage'
 import { HomePage } from '../pages/HomePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
@@ -42,7 +45,7 @@ export function AppRouter() {
             }
           >
             <Route index element={<PlaceholderPage title="Account Overview" description="Customer account overview." />} />
-            <Route path="orders" element={<PlaceholderPage title="My Orders" description="Customer order history." />} />
+            <Route path="orders" element={<CustomerOrdersPage />} />
             <Route path="profile" element={<PlaceholderPage title="Profile" description="Customer profile settings." />} />
             <Route path="addresses" element={<PlaceholderPage title="Delivery Addresses" description="Customer delivery addresses." />} />
             <Route path="wishlist" element={<PlaceholderPage title="Wishlist" description="Saved footwear and handbags." />} />
@@ -110,8 +113,10 @@ export function AppRouter() {
           <Route path="combos" element={<CuratedCombinationsPage />} />
           <Route path="new-arrivals" element={<CataloguePage mode="new-arrivals" />} />
           <Route path="search" element={<CataloguePage mode="search" />} />
-          <Route path="cart" element={<StorefrontPlaceholder title="Shopping Bag" description="Shopping bag foundation." />} />
-          <Route path="checkout" element={<StorefrontPlaceholder title="Checkout" description="Nairobi delivery checkout foundation." />} />
+          <Route path="cart" element={<CartPage />} />
+          <Route element={<RequireRole roles={['CUSTOMER']} />}>
+            <Route path="checkout" element={<CheckoutPage />} />
+          </Route>
           <Route path="delivery" element={<StorefrontPlaceholder title="Delivery" description="Nairobi delivery information." />} />
           <Route path="returns" element={<StorefrontPlaceholder title="Returns & Exchanges" description="Returns and exchange policy information." />} />
           <Route path="contact" element={<StorefrontPlaceholder title="Contact" description="Customer support and contact information." />} />
