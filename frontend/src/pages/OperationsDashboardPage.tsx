@@ -26,7 +26,17 @@ const overviewCards: Array<{
   {
     label: 'Ready for dispatch',
     value: 'ordersReadyForDispatchCount',
-    description: 'Orders awaiting the delivery workflow',
+    description: 'Orders ready to leave for delivery',
+  },
+  {
+    label: 'Out for delivery',
+    value: 'ordersOutForDeliveryCount',
+    description: 'Orders currently with the delivery team',
+  },
+  {
+    label: 'Delivered',
+    value: 'deliveredOrdersCount',
+    description: 'Orders completed successfully',
   },
 ]
 
@@ -115,7 +125,7 @@ export function OperationsDashboardPage() {
             Loading fulfilment overview…
           </p>
         ) : overview ? (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {overviewCards.map((card) => (
               <article
                 key={card.value}

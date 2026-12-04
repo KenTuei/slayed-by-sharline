@@ -233,8 +233,9 @@ export function AdminStaffPage() {
 
         <p className="mt-6 border-l-2 border-mocha/50 pl-4 text-sm leading-6 text-mocha">
           Share the initial password through a secure channel. Staff accounts
-          have no admin privileges; password changes and account disabling are
-          not included in this increment.
+          have no admin privileges. Each staff member can change their own
+          password from the Operations dashboard; password recovery and account
+          disabling are not included yet.
         </p>
       </PageContainer>
     </section>

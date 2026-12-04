@@ -12,6 +12,7 @@ public final class OrderResponseMapper {
 			order.getOrderReference(),
 			order.getStatus(),
 			order.getCreatedAt(),
+			order.getDeliveredAt(),
 			order.getCustomerName(),
 			order.getCustomerEmail(),
 			order.getCustomerPhone(),

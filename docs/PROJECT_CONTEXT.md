@@ -65,7 +65,9 @@ Personal Orders is a separate service for customers requesting items outside the
 
 Do not imply that an enquiry confirms availability, price, purchase, shipping or delivery. Request records must remain distinct from catalogue products and confirmed orders. The initial backend increment provides enquiry submission and persistence; further workflow and operations must be planned separately.
 
-Current status: the Personal Orders navigation link and request form are connected to the validated `POST /api/personal-orders` endpoint. Enquiries are stored in PostgreSQL, and the form displays server confirmation, validation errors and connection failures. The API accepts an optional HTTP(S) reference URL; image uploads, admin request management and business email notification are not implemented.
+Current status: the Personal Orders navigation link and request form are connected to the validated `POST /api/personal-orders` endpoint. Enquiries are stored in PostgreSQL, appear in the admin inbox, and admins can mark them reviewed. SMTP email is optional and is sent after the enquiry transaction commits when explicitly enabled and configured; image uploads and retries are not implemented.
+
+To enable business email, add `PERSONAL_ORDERS_EMAIL_ENABLED=true`, `PERSONAL_ORDERS_NOTIFICATION_EMAIL`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM` to ignored local configuration or the deployment secret manager. Keep credential values private. SMTP is disabled by default; enabling it without the required host, recipient and sender configuration prevents application startup.
 
 ## 3. Technology Stack
 
@@ -486,16 +488,19 @@ Backend:
 - Public product-list APIs support search, sorting, pagination, and category, size, colour, price and availability filters. Controller and service tests cover request forwarding and invalid filter/sort inputs.
 - Flyway migrations V3-V5 create normalized customer accounts, persisted customer carts and orders, and idempotent guest-cart merge records without modifying the earlier catalogue migrations.
 - Authentication, customer-only registration, JWT cookie handling, CSRF, initial admin provisioning and role-based API access are implemented. PostgreSQL integration coverage exercises registration, sign-in, `/me`, logout, and CSRF-protected Personal Orders submissions.
+- Signed-in customers, admins and Operations staff can change their passwords after confirming their current password. Auth-versioned JWT validation revokes older sessions, and a fresh cookie keeps the active session signed in.
+- Flyway V7 adds JWT auth-version tracking, V8 adds Personal Orders review state, and V9 adds variant acquisition costs plus order-item cost snapshots. Historical order items have no cost snapshot and must not be used to calculate gross profit.
 - Customer carts persist per account. Guest carts persist in browser storage with variant IDs and quantities only; the backend supplies current prices and availability, then merges a guest cart into the signed-in customer cart once.
 - Cart and order APIs derive prices from current product variants. Order creation locks and validates stock transactionally, reserves ready-stock quantities, permits pre-orders only when enabled for that variant, and stores order-item price snapshots.
 - Customers can submit orders with Nairobi contact and delivery details and view or cancel their own pending orders. Cancelling a pending order restores its ready-stock reservation.
 - Until Nairobi delivery pricing is agreed, orders record the server-calculated item subtotal while delivery fee and final order total remain unset. Checkout does not take payment; payment integration remains Phase 6 work.
 - The Phase 4 PostgreSQL integration test verifies cart merging, current-price calculation, pre-order handling, stock reservation and release, and customer-scoped order history.
 - Phase 5 dashboard and operations foundations are implemented: the customer overview and order history; admin live catalogue, inventory and pending-order metrics; admin product/variant and ready-stock management; the customer directory; an order queue progressing through confirmation, preparation and ready-for-dispatch; Operations stage counts; and admin creation/listing of Operations accounts. Staff passwords are hashed and never returned; admins provide initial passwords and must share them securely. Customer profile/address editing, wishlist, staff password reset/deactivation, dispatch/delivery, payment and related notifications remain unimplemented.
+- Phase 6 is underway: all signed-in roles can change passwords after confirming the current password; an auth-version claim invalidates their existing sessions and the active session receives a refreshed cookie. Admins can view and mark Personal Orders enquiries reviewed; the admin overview counts unreviewed requests. Optional business email is sent after enquiry persistence when SMTP/email settings are configured through environment variables. Admins can enter per-variant acquisition costs (snapshotted onto new order lines) and quote Nairobi delivery fees before order confirmation. M-Pesa/COD processing, verified revenue/profit charts, delivery execution and customer activity reporting are still pending.
 - Configure local backend secrets in the ignored `backend/.env`; Spring loads it when present. Do not copy real values into tracked files.
 - Live HTTP checks confirmed Spring Boot health, all four categories and filtered product-list responses through the Vite development proxy to PostgreSQL.
 - Catalogue APIs currently have no approved real product records to return.
-- Admin request management, business email notifications and reference image uploads remain outstanding.
+- Admin Personal Orders review and optional SMTP notifications are implemented; delivery retries and reference image uploads remain outstanding.
 
 Deployment:
 - Not yet configured.
@@ -503,4 +508,4 @@ Deployment:
 
 ## 14. Next Implementation Increment
 
-Phases 2–5 are implemented, including Phase 5 customer/admin/Operations dashboards, catalogue and inventory administration, customer directory, Operations staff account provisioning, and order fulfilment foundations through ready-for-dispatch. The next roadmap phase is Phase 6: payment integration, agreed Nairobi delivery pricing and management, and customer notifications. The storefront remains empty until approved product information and photography are supplied; do not invent products, prices, sizes, colours or stock. Personal Orders admin review, business email notifications, image uploads and status tracking remain separate follow-up work and must not be treated as catalogue or order features.
+Phases 2–5 are implemented. Phase 6 is underway: dashboard password changes with session revocation, an admin Personal Orders inbox and review status, optional SMTP notifications, per-variant cost capture/order-time cost snapshots, and admin-entered Nairobi delivery fees before order confirmation are in place. M-Pesa/COD payment processing, delivery execution, paid-sales/monthly-best-seller analytics, and gross-profit reporting remain to be implemented. Profit reporting must use verified paid orders and captured costs; exclude transaction fees and overheads unless separately captured. The storefront remains empty until approved product information and photography are supplied; do not invent products, prices, sizes, colours or stock. Personal Orders remain distinct from catalogue products and confirmed orders.

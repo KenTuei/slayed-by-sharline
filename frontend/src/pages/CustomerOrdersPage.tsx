@@ -12,6 +12,8 @@ const orderStatusLabels: Record<CustomerOrder['status'], string> = {
   CONFIRMED: 'Confirmed',
   PROCESSING: 'Being prepared',
   READY_FOR_DISPATCH: 'Ready for dispatch',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
 }
 

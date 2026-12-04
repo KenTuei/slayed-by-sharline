@@ -18,6 +18,11 @@ export interface RegistrationDetails extends Credentials {
   fullName: string
 }
 
+export interface PasswordChange {
+  currentPassword: string
+  newPassword: string
+}
+
 interface ApiErrorBody {
   message?: string
   fieldErrors?: Record<string, string>
@@ -190,6 +195,31 @@ export async function logout(): Promise<void> {
   } catch {
     throw new AuthApiError(
       'We could not reach the server to sign you out. Please try again.',
+      0,
+    )
+  }
+
+  if (!response.ok) throw await readError(response)
+}
+
+export async function changePassword(passwordChange: PasswordChange): Promise<void> {
+  const csrfToken = await getCsrfToken()
+  let response: Response
+
+  try {
+    response = await fetch(getApiUrl('/api/auth/change-password'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        [csrfToken.headerName]: csrfToken.token,
+      },
+      body: JSON.stringify(passwordChange),
+    })
+  } catch {
+    throw new AuthApiError(
+      'We could not reach the server. Please check your connection and try again.',
       0,
     )
   }

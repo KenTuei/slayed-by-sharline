@@ -7,6 +7,9 @@ import { AuthPage } from '../pages/AuthPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { AdminCustomersPage } from '../pages/AdminCustomersPage'
 import { AdminStaffPage } from '../pages/AdminStaffPage'
+import { AdminPersonalOrdersPage } from '../pages/AdminPersonalOrdersPage'
+import { AdminReportsPage } from '../pages/AdminReportsPage'
+import { ChangePasswordPage } from '../pages/ChangePasswordPage'
 import { CataloguePage } from '../pages/CataloguePage'
 import { CartPage } from '../pages/CartPage'
 import { CheckoutPage } from '../pages/CheckoutPage'
@@ -44,12 +47,14 @@ export function AppRouter() {
                 basePath="/account"
                 links={[
                   { label: 'Orders', to: '/account/orders' },
+                  { label: 'Change password', to: '/account/security' },
                 ]}
               />
             }
           >
             <Route index element={<CustomerDashboardPage />} />
             <Route path="orders" element={<CustomerOrdersPage />} />
+            <Route path="security" element={<ChangePasswordPage />} />
             <Route path="profile" element={<PlaceholderPage title="Profile" description="Customer profile settings." />} />
             <Route path="addresses" element={<PlaceholderPage title="Delivery Addresses" description="Customer delivery addresses." />} />
             <Route path="wishlist" element={<PlaceholderPage title="Wishlist" description="Saved footwear and handbags." />} />
@@ -68,6 +73,9 @@ export function AppRouter() {
                   { label: 'Orders', to: '/admin/orders' },
                   { label: 'Customers', to: '/admin/customers' },
                   { label: 'Operations staff', to: '/admin/staff' },
+                  { label: 'Sales & reports', to: '/admin/reports' },
+                  { label: 'Personal Orders enquiries', to: '/admin/personal-orders' },
+                  { label: 'Change password', to: '/admin/security' },
                 ]}
               />
             }
@@ -78,7 +86,9 @@ export function AppRouter() {
             <Route path="orders" element={<OperationsOrdersPage mode="admin" />} />
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="staff" element={<AdminStaffPage />} />
-            <Route path="reports" element={<PlaceholderPage title="Reports" description="Sales and business reporting." />} />
+            <Route path="personal-orders" element={<AdminPersonalOrdersPage />} />
+            <Route path="security" element={<ChangePasswordPage />} />
+            <Route path="reports" element={<AdminReportsPage />} />
           </Route>
         </Route>
 
@@ -89,12 +99,16 @@ export function AppRouter() {
               <DashboardLayout
                 title="Operations"
                 basePath="/operations"
-                links={[{ label: 'Incoming Orders', to: '/operations/orders' }]}
+                links={[
+                  { label: 'Incoming Orders', to: '/operations/orders' },
+                  { label: 'Change password', to: '/operations/security' },
+                ]}
               />
             }
           >
             <Route index element={<OperationsDashboardPage />} />
             <Route path="orders" element={<OperationsOrdersPage mode="operations" />} />
+            <Route path="security" element={<ChangePasswordPage />} />
             <Route path="dispatch" element={<PlaceholderPage title="Dispatch" description="Ready-for-dispatch and delivery workflow." />} />
             <Route path="returns" element={<PlaceholderPage title="Returns & Exchanges" description="Operations returns and exchange handling." />} />
           </Route>

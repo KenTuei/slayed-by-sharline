@@ -50,6 +50,8 @@ export type OrderStatus =
   | 'CONFIRMED'
   | 'PROCESSING'
   | 'READY_FOR_DISPATCH'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
   | 'CANCELLED'
 export type OrderFulfillmentType = 'READY_STOCK' | 'PREORDER'
 
@@ -68,6 +70,7 @@ export interface CustomerOrder extends DeliveryDetails {
   orderReference: string
   status: OrderStatus
   createdAt: string
+  deliveredAt: string | null
   itemSubtotalKes: number
   deliveryFeeKes: number | null
   orderTotalKes: number | null

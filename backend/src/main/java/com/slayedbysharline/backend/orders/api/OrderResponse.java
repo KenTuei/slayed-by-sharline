@@ -10,6 +10,7 @@ public record OrderResponse(
 	String orderReference,
 	CustomerOrderStatus status,
 	Instant createdAt,
+	Instant deliveredAt,
 	String customerName,
 	String customerEmail,
 	String customerPhone,

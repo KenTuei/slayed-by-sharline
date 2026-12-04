@@ -36,6 +36,9 @@ public class ProductVariant {
 	@Column(name = "price_kes", nullable = false, precision = 12, scale = 2)
 	private BigDecimal priceKes;
 
+	@Column(name = "unit_cost_kes", precision = 12, scale = 2)
+	private BigDecimal unitCostKes;
+
 	@Column(name = "stock_on_hand", nullable = false)
 	private int stockOnHand;
 
@@ -97,6 +100,10 @@ public class ProductVariant {
 		return priceKes;
 	}
 
+	public BigDecimal getUnitCostKes() {
+		return unitCostKes;
+	}
+
 	public int getStockOnHand() {
 		return stockOnHand;
 	}
@@ -124,6 +131,10 @@ public class ProductVariant {
 		this.stockOnHand = stockOnHand;
 		this.preorderEnabled = preorderEnabled;
 		this.active = active;
+	}
+
+	public void updateUnitCostKes(BigDecimal unitCostKes) {
+		this.unitCostKes = unitCostKes;
 	}
 
 	public void reserveReadyStock(int quantity) {

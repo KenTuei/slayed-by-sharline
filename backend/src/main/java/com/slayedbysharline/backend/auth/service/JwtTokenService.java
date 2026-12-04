@@ -42,6 +42,7 @@ public class JwtTokenService {
 			.claim("email", account.getEmail())
 			.claim("name", account.getFullName())
 			.claim("roles", account.getRoles().stream().map(Enum::name).sorted().toList())
+			.claim("authVersion", account.getAuthVersion())
 			.build();
 		JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
 		return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

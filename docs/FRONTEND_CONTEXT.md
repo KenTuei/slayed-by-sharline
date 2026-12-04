@@ -105,7 +105,7 @@ Make clear that submitting a request does not confirm a purchase. Pricing, avail
 
 Do not display Personal Orders in shop-by-category cards, catalogue filters or category pages. Do not invent prices, availability, sourcing commitments, shipping terms or delivery times.
 
-The customer-facing navigation and request form are connected to `POST /api/personal-orders`, with client-side and server-side validation, submission feedback and an explicit enquiry-not-purchase confirmation. Unsafe requests obtain a CSRF token from `GET /api/auth/csrf` and send it using the header name returned by the API. In local development, Vite proxies `/api` requests to the backend; `VITE_API_BASE_URL` can be set when the frontend and API are hosted separately. The API currently accepts an optional HTTP(S) reference URL; image uploads, admin request review and business email notification remain unimplemented.
+The customer-facing navigation and request form are connected to `POST /api/personal-orders`, with client-side and server-side validation, submission feedback and an explicit enquiry-not-purchase confirmation. Admins can view requests in the dashboard and mark them reviewed. Optional post-commit business email notification requires explicit SMTP/email configuration; image uploads and automatic email retry remain unimplemented. Unsafe requests obtain a CSRF token from `GET /api/auth/csrf` and send it using the header name returned by the API. In local development, Vite proxies `/api` requests to the backend; `VITE_API_BASE_URL` can be set when the frontend and API are hosted separately. The API accepts an optional HTTP(S) reference URL.
 
 ### Shop Page
 
@@ -211,7 +211,7 @@ Implemented:
 - The public registration form cannot select or submit roles; registration always creates a `CUSTOMER`.
 - The signed-in dashboard layouts provide a CSRF-protected sign-out action.
 
-Not implemented: forgot/reset password, customer profile editing, saved addresses and wishlist. The customer order-history list is implemented in Phase 4. Phase 5 adds a customer overview, admin catalogue and inventory management, an order-processing queue, customer directory, Operations staff account creation and roster, and live admin and operations overviews. Operations accounts receive only the `OPERATIONS` role; the admin supplies and securely shares an initial password. Password reset and staff-account disabling are not implemented.
+Not implemented: forgotten-password recovery, customer profile editing, saved addresses and wishlist. All signed-in dashboard roles can change their password by confirming the current password; older JWT sessions are invalidated. The customer order-history list is implemented in Phase 4. Phase 5 adds a customer overview, admin catalogue and inventory management, an order-processing queue, customer directory, Operations staff account creation and roster, and live admin and operations overviews. Operations accounts receive only the `OPERATIONS` role; the admin supplies and securely shares an initial password.
 
 ## 7. Customer Dashboard
 
@@ -245,7 +245,7 @@ Pages:
 - Reports.
 - Staff management.
 
-The admin overview is connected to an admin-only API and shows live active, draft and inactive product counts, available ready-stock units for active variants, and orders awaiting confirmation. Admin pages manage catalogue products and variants, review the customer directory, progress orders through confirmation, preparation and ready-for-dispatch, and create/list Operations accounts. Staff passwords are hashed and never returned in API responses. Sales, payment and delivery statistics are intentionally omitted until those workflows exist. Customer account changes, staff password reset/deactivation, and Personal Orders enquiry review are not implemented. Do not fabricate business data or use mock values in place of unavailable APIs.
+The admin overview is connected to an admin-only API and shows live active, draft and inactive product counts, available ready-stock units for active variants, orders awaiting confirmation, and unreviewed Personal Orders enquiries. Admin pages manage catalogue products and variants, capture per-variant acquisition costs for future gross-margin reporting, review/mark enquiries, review the customer directory, quote Nairobi delivery fees before order confirmation, progress orders through preparation and ready-for-dispatch, and create/list Operations accounts. Staff passwords are hashed and never returned in API responses. Verified paid-sales charts, M-Pesa and cash-on-delivery payment workflows, delivery execution and gross-profit reporting are still under development. Do not fabricate business data or use mock values in place of unavailable APIs.
 
 ## 9. Operations Dashboard
 
@@ -260,7 +260,7 @@ Pages:
 
 Provide efficient workflows for staff handling daily orders.
 
-The Operations overview shows live counts for orders awaiting confirmation, confirmed, in preparation and ready for dispatch. The order queue exposes customer and Nairobi delivery details and permits only sequential transitions through ready-for-dispatch. Dispatch, delivery, returns and payments remain unimplemented.
+The Operations overview shows live counts for orders awaiting confirmation, confirmed, in preparation and ready for dispatch. The order queue exposes customer and Nairobi delivery details and permits only sequential transitions through ready-for-dispatch. Admins must add a Nairobi delivery quote before staff can confirm an order. Dispatch, delivery execution, returns and payments remain unimplemented.
 
 ## 10. Frontend Architecture
 
@@ -345,7 +345,8 @@ Phase 5: Dashboards and operations
 - Customer dashboard (account overview and Phase 4 order history).
 - Super Admin dashboard with live overview, product/variant and inventory management, order processing, customer directory, and Operations staff account creation/roster.
 - Operations dashboard with live fulfilment-stage counts and the order workflow through ready-for-dispatch.
-- Account profile/address editing, staff password reset/deactivation, Personal Orders enquiry review and email notification remain separate follow-up work.
+- Self-service password changes with prior-session invalidation, admin Personal Orders inbox/review status, SMTP-configurable business email notification, variant cost capture and admin-entered delivery quotes are Phase 6 foundations.
+- M-Pesa callback verification, cash-on-delivery collection, delivery execution, paid-sales charts, gross-profit analytics and customer order activity reporting remain in progress. Gross profit must use captured item costs and verified paid order data; payment fees and overheads are excluded until captured.
 
 Phase 6: Payments, delivery and notifications
 - Backend integration for payment and delivery workflows.

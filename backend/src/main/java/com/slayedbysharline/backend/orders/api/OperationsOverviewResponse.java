@@ -4,5 +4,7 @@ public record OperationsOverviewResponse(
 	long ordersAwaitingConfirmationCount,
 	long confirmedOrdersCount,
 	long ordersInPreparationCount,
-	long ordersReadyForDispatchCount) {
+	long ordersReadyForDispatchCount,
+	long ordersOutForDeliveryCount,
+	long deliveredOrdersCount) {
 }

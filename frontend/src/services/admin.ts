@@ -1,4 +1,5 @@
 import { getApiUrl, getCsrfToken } from './api'
+import type { CustomerOrder } from './cart'
 
 export interface AdminOverview {
   activeProductCount: number
@@ -6,6 +7,61 @@ export interface AdminOverview {
   inactiveProductCount: number
   availableReadyStockUnits: number
   ordersAwaitingConfirmationCount: number
+  personalOrderRequestsCount: number
+}
+
+export interface AdminPeriodSummary {
+  salesValueKes: number
+  previousSalesValueKes: number
+  collectionsKes: number
+  previousCollectionsKes: number
+  deliveredOrderCount: number
+  previousDeliveredOrderCount: number
+}
+
+export interface AdminReports {
+  today: AdminPeriodSummary
+  thisWeek: AdminPeriodSummary
+  thisMonth: AdminPeriodSummary
+  dailySales: Array<{
+    date: string
+    salesValueKes: number
+    deliveredOrderCount: number
+  }>
+  bestSellingProducts: Array<{
+    productName: string
+    quantitySold: number
+    salesValueKes: number
+  }>
+  bestSellingCategories: Array<{
+    categoryName: string
+    quantitySold: number
+    salesValueKes: number
+  }>
+  grossProfit: {
+    grossProfitKes: number
+    fullyCostedOrderCount: number
+    missingCostOrderCount: number
+  }
+  customerActivity: {
+    customersWithDeliveredOrders: number
+    repeatCustomers: number
+  }
+  operatorActivity: Array<{
+    operatorName: string
+    deliveredOrderCount: number
+  }>
+}
+
+export interface AdminPersonalOrderRequest {
+  id: string
+  fullName: string
+  phoneNumber: string
+  email: string | null
+  description: string
+  referenceUrl: string | null
+  submittedAt: string
+  reviewedAt: string | null
 }
 
 export interface AdminCustomer {
@@ -38,6 +94,7 @@ export interface AdminProductVariant {
   sizeLabel: string | null
   colorName: string | null
   priceKes: number
+  unitCostKes: number | null
   stockOnHand: number
   preorderEnabled: boolean
   active: boolean
@@ -70,6 +127,7 @@ export interface AdminProductVariantFields {
   sizeLabel: string | null
   colorName: string | null
   priceKes: number
+  unitCostKes: number | null
   stockOnHand: number
   preorderEnabled: boolean
   active: boolean
@@ -92,6 +150,13 @@ function readCount(value: Record<string, unknown>, field: string) {
     Number.isSafeInteger(count) &&
     count >= 0
     ? count
+    : undefined
+}
+
+function readMoney(value: Record<string, unknown>, field: string) {
+  const amount = value[field]
+  return typeof amount === 'number' && Number.isFinite(amount)
+    ? amount
     : undefined
 }
 
@@ -155,13 +220,18 @@ function parseOverview(value: unknown): AdminOverview {
     value,
     'ordersAwaitingConfirmationCount',
   )
+  const personalOrderRequestsCount = readCount(
+    value,
+    'personalOrderRequestsCount',
+  )
 
   if (
     activeProductCount === undefined ||
     draftProductCount === undefined ||
     inactiveProductCount === undefined ||
     availableReadyStockUnits === undefined ||
-    ordersAwaitingConfirmationCount === undefined
+    ordersAwaitingConfirmationCount === undefined ||
+    personalOrderRequestsCount === undefined
   ) {
     throw new AdminApiError('The dashboard returned invalid overview data.')
   }
@@ -172,6 +242,7 @@ function parseOverview(value: unknown): AdminOverview {
     inactiveProductCount,
     availableReadyStockUnits,
     ordersAwaitingConfirmationCount,
+    personalOrderRequestsCount,
   }
 }
 
@@ -179,8 +250,191 @@ export async function getAdminOverview(): Promise<AdminOverview> {
   return parseOverview(await requestJson<unknown>('/api/admin/overview'))
 }
 
+function parsePeriodSummary(value: unknown): AdminPeriodSummary {
+  if (!isRecord(value)) {
+    throw new AdminApiError('The reports API returned invalid period data.')
+  }
+  const salesValueKes = readMoney(value, 'salesValueKes')
+  const previousSalesValueKes = readMoney(value, 'previousSalesValueKes')
+  const collectionsKes = readMoney(value, 'collectionsKes')
+  const previousCollectionsKes = readMoney(value, 'previousCollectionsKes')
+  const deliveredOrderCount = readCount(value, 'deliveredOrderCount')
+  const previousDeliveredOrderCount = readCount(
+    value,
+    'previousDeliveredOrderCount',
+  )
+
+  if (
+    salesValueKes === undefined ||
+    previousSalesValueKes === undefined ||
+    collectionsKes === undefined ||
+    previousCollectionsKes === undefined ||
+    deliveredOrderCount === undefined ||
+    previousDeliveredOrderCount === undefined
+  ) {
+    throw new AdminApiError('The reports API returned invalid period totals.')
+  }
+
+  return {
+    salesValueKes,
+    previousSalesValueKes,
+    collectionsKes,
+    previousCollectionsKes,
+    deliveredOrderCount,
+    previousDeliveredOrderCount,
+  }
+}
+
+function parseAdminReports(value: unknown): AdminReports {
+  if (!isRecord(value) || !Array.isArray(value.dailySales)) {
+    throw new AdminApiError('The reports API returned invalid data.')
+  }
+  const grossProfit = value.grossProfit
+  const customerActivity = value.customerActivity
+  if (!isRecord(grossProfit) || !isRecord(customerActivity)) {
+    throw new AdminApiError('The reports API returned invalid business metrics.')
+  }
+
+  const grossProfitKes = readMoney(grossProfit, 'grossProfitKes')
+  const fullyCostedOrderCount = readCount(grossProfit, 'fullyCostedOrderCount')
+  const missingCostOrderCount = readCount(grossProfit, 'missingCostOrderCount')
+  const customersWithDeliveredOrders = readCount(
+    customerActivity,
+    'customersWithDeliveredOrders',
+  )
+  const repeatCustomers = readCount(customerActivity, 'repeatCustomers')
+  if (
+    grossProfitKes === undefined ||
+    fullyCostedOrderCount === undefined ||
+    missingCostOrderCount === undefined ||
+    customersWithDeliveredOrders === undefined ||
+    repeatCustomers === undefined
+  ) {
+    throw new AdminApiError('The reports API returned invalid business metrics.')
+  }
+
+  const dailySales = value.dailySales.map((point) => {
+    if (!isRecord(point)) {
+      throw new AdminApiError('The reports API returned invalid daily sales.')
+    }
+    const salesValueKes = readMoney(point, 'salesValueKes')
+    const deliveredOrderCount = readCount(point, 'deliveredOrderCount')
+    if (
+      typeof point.date !== 'string' ||
+      salesValueKes === undefined ||
+      deliveredOrderCount === undefined
+    ) {
+      throw new AdminApiError('The reports API returned invalid daily sales.')
+    }
+    return { date: point.date, salesValueKes, deliveredOrderCount }
+  })
+
+  const salesRows = parseSalesRows(value.bestSellingProducts, 'productName')
+  const categoryRows = parseSalesRows(
+    value.bestSellingCategories,
+    'categoryName',
+  )
+  if (!Array.isArray(value.operatorActivity)) {
+    throw new AdminApiError('The reports API returned invalid staff data.')
+  }
+  const operatorActivity = value.operatorActivity.map((item) => {
+        if (!isRecord(item) || typeof item.operatorName !== 'string') {
+          throw new AdminApiError('The reports API returned invalid staff data.')
+        }
+        const deliveredOrderCount = readCount(item, 'deliveredOrderCount')
+        if (deliveredOrderCount === undefined) {
+          throw new AdminApiError('The reports API returned invalid staff data.')
+        }
+        return { operatorName: item.operatorName, deliveredOrderCount }
+      })
+
+  return {
+    today: parsePeriodSummary(value.today),
+    thisWeek: parsePeriodSummary(value.thisWeek),
+    thisMonth: parsePeriodSummary(value.thisMonth),
+    dailySales,
+    bestSellingProducts: salesRows.map((row) => ({
+      productName: row.label,
+      quantitySold: row.quantitySold,
+      salesValueKes: row.salesValueKes,
+    })),
+    bestSellingCategories: categoryRows.map((row) => ({
+      categoryName: row.label,
+      quantitySold: row.quantitySold,
+      salesValueKes: row.salesValueKes,
+    })),
+    grossProfit: {
+      grossProfitKes,
+      fullyCostedOrderCount,
+      missingCostOrderCount,
+    },
+    customerActivity: {
+      customersWithDeliveredOrders,
+      repeatCustomers,
+    },
+    operatorActivity,
+  }
+}
+
+function parseSalesRows(
+  value: unknown,
+  labelKey: 'productName' | 'categoryName',
+): Array<{ label: string; quantitySold: number; salesValueKes: number }> {
+  if (!Array.isArray(value)) {
+    throw new AdminApiError('The reports API returned invalid top sellers.')
+  }
+  return value.map((item) => {
+    if (!isRecord(item)) {
+      throw new AdminApiError('The reports API returned invalid top sellers.')
+    }
+    const label = item[labelKey]
+    const quantitySold = readCount(item, 'quantitySold')
+    const salesValueKes = readMoney(item, 'salesValueKes')
+    if (
+      typeof label !== 'string' ||
+      quantitySold === undefined ||
+      salesValueKes === undefined
+    ) {
+      throw new AdminApiError('The reports API returned invalid top sellers.')
+    }
+    return {
+      label,
+      quantitySold,
+      salesValueKes,
+    }
+  })
+}
+
+export async function getAdminReports(): Promise<AdminReports> {
+  return parseAdminReports(await requestJson<unknown>('/api/admin/reports'))
+}
+
 export function getAdminCustomers(): Promise<AdminCustomer[]> {
   return requestJson('/api/admin/customers')
+}
+
+export function getAdminPersonalOrderRequests(): Promise<AdminPersonalOrderRequest[]> {
+  return requestJson('/api/admin/personal-orders')
+}
+
+export function markAdminPersonalOrderReviewed(
+  requestId: string,
+): Promise<AdminPersonalOrderRequest> {
+  return requestJson(
+    `/api/admin/personal-orders/${encodeURIComponent(requestId)}/reviewed`,
+    'POST',
+  )
+}
+
+export function setAdminOrderDeliveryFee(
+  orderReference: string,
+  deliveryFeeKes: number,
+): Promise<CustomerOrder> {
+  return requestJson(
+    `/api/admin/orders/${encodeURIComponent(orderReference)}/delivery-fee`,
+    'PUT',
+    { deliveryFeeKes },
+  )
 }
 
 export function getAdminStaff(): Promise<AdminStaff[]> {

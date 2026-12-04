@@ -35,6 +35,9 @@ public class PersonalOrderRequest {
 	@Column(name = "submitted_at", nullable = false, updatable = false)
 	private Instant submittedAt;
 
+	@Column(name = "reviewed_at")
+	private Instant reviewedAt;
+
 	protected PersonalOrderRequest() {
 	}
 
@@ -87,5 +90,15 @@ public class PersonalOrderRequest {
 
 	public Instant getSubmittedAt() {
 		return submittedAt;
+	}
+
+	public Instant getReviewedAt() {
+		return reviewedAt;
+	}
+
+	public void markReviewed() {
+		if (reviewedAt == null) {
+			reviewedAt = Instant.now();
+		}
 	}
 }

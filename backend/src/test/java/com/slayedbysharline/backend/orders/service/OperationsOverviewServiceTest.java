@@ -27,6 +27,8 @@ class OperationsOverviewServiceTest {
 		when(orderRepository.countByStatus(CustomerOrderStatus.CONFIRMED)).thenReturn(2L);
 		when(orderRepository.countByStatus(CustomerOrderStatus.PROCESSING)).thenReturn(1L);
 		when(orderRepository.countByStatus(CustomerOrderStatus.READY_FOR_DISPATCH)).thenReturn(4L);
+		when(orderRepository.countByStatus(CustomerOrderStatus.OUT_FOR_DELIVERY)).thenReturn(2L);
+		when(orderRepository.countByStatus(CustomerOrderStatus.DELIVERED)).thenReturn(5L);
 
 		var overview = operationsOverviewService.getOverview();
 
@@ -34,5 +36,7 @@ class OperationsOverviewServiceTest {
 		assertThat(overview.confirmedOrdersCount()).isEqualTo(2L);
 		assertThat(overview.ordersInPreparationCount()).isEqualTo(1L);
 		assertThat(overview.ordersReadyForDispatchCount()).isEqualTo(4L);
+		assertThat(overview.ordersOutForDeliveryCount()).isEqualTo(2L);
+		assertThat(overview.deliveredOrdersCount()).isEqualTo(5L);
 	}
 }
