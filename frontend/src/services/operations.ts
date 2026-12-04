@@ -12,12 +12,39 @@ export type OperationsOrderStatus =
   | 'CONFIRMED'
   | 'PROCESSING'
   | 'READY_FOR_DISPATCH'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+
+export type ManualPaymentMethod =
+  | 'CASH_ON_DELIVERY'
+  | 'MPESA_MANUAL'
+  | 'BANK_TRANSFER'
+  | 'OTHER'
+
+export interface ManualPaymentRecord {
+  id: string
+  method: ManualPaymentMethod
+  amountKes: number
+  transactionReference: string | null
+  recordedBy: string
+  confirmedAt: string
+}
+
+export interface OrderPaymentSummary {
+  orderReference: string
+  orderTotalKes: number | null
+  collectedKes: number
+  outstandingKes: number | null
+  payments: ManualPaymentRecord[]
+}
 
 export interface OperationsOverview {
   ordersAwaitingConfirmationCount: number
   confirmedOrdersCount: number
   ordersInPreparationCount: number
   ordersReadyForDispatchCount: number
+  ordersOutForDeliveryCount: number
+  deliveredOrdersCount: number
 }
 
 async function request<T>(
@@ -85,5 +112,29 @@ export function updateOperationsOrderStatus(
     `/api/operations/orders/${encodeURIComponent(orderReference)}/status`,
     'POST',
     { status },
+  )
+}
+
+export function getOrderPaymentSummary(
+  orderReference: string,
+): Promise<OrderPaymentSummary> {
+  return request(
+    `/api/operations/orders/${encodeURIComponent(orderReference)}/payments`,
+  )
+}
+
+export function recordManualOrderPayment(
+  orderReference: string,
+  payment: {
+    amountKes: number
+    method: ManualPaymentMethod
+    transactionReference: string | null
+    idempotencyKey: string
+  },
+): Promise<OrderPaymentSummary> {
+  return request(
+    `/api/operations/orders/${encodeURIComponent(orderReference)}/payments`,
+    'POST',
+    payment,
   )
 }

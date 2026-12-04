@@ -14,7 +14,19 @@ public record AdminProductVariantRequest(
 		@Size(max = 50) String sizeLabel,
 		@Size(max = 80) String colorName,
 		@NotNull @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal priceKes,
+		@DecimalMin("0.00") @Digits(integer = 10, fraction = 2) BigDecimal unitCostKes,
 		@Min(0) int stockOnHand,
 		boolean preorderEnabled,
 		boolean active) {
+
+	public AdminProductVariantRequest(
+			String sku,
+			String sizeLabel,
+			String colorName,
+			BigDecimal priceKes,
+			int stockOnHand,
+			boolean preorderEnabled,
+			boolean active) {
+		this(sku, sizeLabel, colorName, priceKes, null, stockOnHand, preorderEnabled, active);
+	}
 }

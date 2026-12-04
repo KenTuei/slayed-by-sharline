@@ -111,6 +111,56 @@ class AuthPostgresIntegrationTest {
 		}
 	}
 
+	@Test
+	void passwordChangeRequiresTheCurrentPasswordAndRevokesOtherSessions() throws Exception {
+		String email = "password-integration-" + UUID.randomUUID() + "@example.com";
+		CookieManager cookieManager = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+		HttpClient client = HttpClient.newBuilder()
+			.cookieHandler(cookieManager)
+			.build();
+
+		try {
+			String csrfToken = jsonValue(get(client, "/api/auth/csrf").body(), "token");
+			assertThat(post(
+				client,
+				"/api/auth/register",
+				"""
+					{"fullName":"Password Integration","email":"%s","password":"initial-secure-password"}
+					""".formatted(email),
+				csrfToken).statusCode()).isEqualTo(201);
+			String originalAuthToken = cookieManager.getCookieStore().getCookies().stream()
+				.filter(cookie -> cookie.getName().equals("SBS-AUTH"))
+				.map(HttpCookie::getValue)
+				.findFirst()
+				.orElseThrow();
+
+			HttpResponse<String> changed = post(
+				client,
+				"/api/auth/change-password",
+				"""
+					{"currentPassword":"initial-secure-password","newPassword":"replacement-secure-password"}
+					""",
+				csrfToken);
+
+			assertThat(changed.statusCode()).isEqualTo(204);
+			assertThat(changed.headers().allValues("Set-Cookie"))
+				.anyMatch(cookie -> cookie.contains("SBS-AUTH="));
+			assertThat(get(client, "/api/auth/me").statusCode()).isEqualTo(200);
+			assertThat(getWithAuthCookie("/api/auth/me", originalAuthToken).statusCode())
+				.isEqualTo(401);
+			assertThat(post(
+				client,
+				"/api/auth/login",
+				"""
+					{"email":"%s","password":"replacement-secure-password"}
+					""".formatted(email),
+				csrfToken).statusCode()).isEqualTo(200);
+		}
+		finally {
+			jdbcTemplate.update("DELETE FROM user_accounts WHERE email = ?", email);
+		}
+	}
+
 	private HttpResponse<String> get(HttpClient client, String path) throws IOException, InterruptedException {
 		HttpRequest request = HttpRequest.newBuilder()
 			.uri(URI.create("http://localhost:" + port + path))
@@ -118,6 +168,17 @@ class AuthPostgresIntegrationTest {
 			.GET()
 			.build();
 		return client.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
+	private HttpResponse<String> getWithAuthCookie(String path, String authToken)
+			throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder()
+			.uri(URI.create("http://localhost:" + port + path))
+			.header("Accept", "application/json")
+			.header("Cookie", "SBS-AUTH=" + authToken)
+			.GET()
+			.build();
+		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
 	private HttpResponse<String> post(

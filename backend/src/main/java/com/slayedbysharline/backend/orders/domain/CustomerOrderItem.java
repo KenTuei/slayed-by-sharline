@@ -35,6 +35,9 @@ public class CustomerOrderItem {
 	@Column(name = "product_name", nullable = false, length = 200)
 	private String productName;
 
+	@Column(name = "category_name_snapshot", length = 100)
+	private String categoryNameSnapshot;
+
 	@Column(nullable = false, length = 100)
 	private String sku;
 
@@ -54,6 +57,9 @@ public class CustomerOrderItem {
 	@Column(name = "unit_price_kes", nullable = false, precision = 12, scale = 2)
 	private BigDecimal unitPriceKes;
 
+	@Column(name = "unit_cost_kes", precision = 12, scale = 2)
+	private BigDecimal unitCostKes;
+
 	@Column(name = "line_total_kes", nullable = false, precision = 12, scale = 2)
 	private BigDecimal lineTotalKes;
 
@@ -67,12 +73,14 @@ public class CustomerOrderItem {
 			BigDecimal unitPriceKes) {
 		this.variant = variant;
 		this.productName = variant.getProduct().getName();
+		this.categoryNameSnapshot = variant.getProduct().getCategory().getName();
 		this.sku = variant.getSku();
 		this.sizeLabel = variant.getSizeLabel();
 		this.colorName = variant.getColorName();
 		this.fulfillmentType = fulfillmentType;
 		this.quantity = quantity;
 		this.unitPriceKes = unitPriceKes;
+		this.unitCostKes = variant.getUnitCostKes();
 		this.lineTotalKes = unitPriceKes.multiply(BigDecimal.valueOf(quantity));
 	}
 
@@ -93,6 +101,10 @@ public class CustomerOrderItem {
 
 	public String getProductName() {
 		return productName;
+	}
+
+	public String getCategoryNameSnapshot() {
+		return categoryNameSnapshot;
 	}
 
 	public String getSku() {
@@ -117,6 +129,10 @@ public class CustomerOrderItem {
 
 	public BigDecimal getUnitPriceKes() {
 		return unitPriceKes;
+	}
+
+	public BigDecimal getUnitCostKes() {
+		return unitCostKes;
 	}
 
 	public BigDecimal getLineTotalKes() {

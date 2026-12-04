@@ -130,12 +130,14 @@ class AdminProductPostgresIntegrationTest {
 				"40",
 				"Mocha",
 				new BigDecimal("1250.00"),
+				new BigDecimal("800.00"),
 				5,
 				true,
 				true));
 		assertThat(createdVariant.variants()).singleElement()
 			.satisfies(variant -> {
 				assertThat(variant.stockOnHand()).isEqualTo(5);
+				assertThat(variant.unitCostKes()).isEqualByComparingTo("800.00");
 				assertThat(variant.preorderEnabled()).isTrue();
 			});
 
@@ -152,12 +154,14 @@ class AdminProductPostgresIntegrationTest {
 				"40",
 				"Mocha",
 				new BigDecimal("1400.00"),
+				new BigDecimal("800.00"),
 				3,
 				false,
 				true));
 		assertThat(updated.variants()).singleElement()
 			.satisfies(variant -> {
 				assertThat(variant.priceKes()).isEqualByComparingTo("1400.00");
+				assertThat(variant.unitCostKes()).isEqualByComparingTo("800.00");
 				assertThat(variant.stockOnHand()).isEqualTo(3);
 			});
 
@@ -169,6 +173,7 @@ class AdminProductPostgresIntegrationTest {
 					"40",
 					"Mocha",
 					new BigDecimal("1400.00"),
+					new BigDecimal("800.00"),
 					3,
 					false,
 					false)))

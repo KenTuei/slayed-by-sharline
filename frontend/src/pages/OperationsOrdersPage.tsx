@@ -1,17 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
 import type { CustomerOrder, OrderStatus } from '../services/cart'
 import {
+  getOrderPaymentSummary,
   getOperationsOrders,
+  recordManualOrderPayment,
   updateOperationsOrderStatus,
 } from '../services/operations'
-import type { OperationsOrderStatus } from '../services/operations'
+import type {
+  ManualPaymentMethod,
+  OperationsOrderStatus,
+  OrderPaymentSummary,
+} from '../services/operations'
+import { setAdminOrderDeliveryFee } from '../services/admin'
 
 const orderStatusLabels: Record<OrderStatus, string> = {
   PENDING_CONFIRMATION: 'Pending confirmation',
   CONFIRMED: 'Confirmed',
   PROCESSING: 'Being prepared',
   READY_FOR_DISPATCH: 'Ready for dispatch',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
   CANCELLED: 'Cancelled',
 }
 
@@ -21,6 +30,24 @@ const nextOrderActions: Partial<
   PENDING_CONFIRMATION: { status: 'CONFIRMED', label: 'Confirm order' },
   CONFIRMED: { status: 'PROCESSING', label: 'Start preparation' },
   PROCESSING: { status: 'READY_FOR_DISPATCH', label: 'Mark ready for dispatch' },
+  READY_FOR_DISPATCH: {
+    status: 'OUT_FOR_DELIVERY',
+    label: 'Mark out for delivery',
+  },
+  OUT_FOR_DELIVERY: { status: 'DELIVERED', label: 'Confirm delivery' },
+}
+
+const paymentMethodLabels: Record<ManualPaymentMethod, string> = {
+  CASH_ON_DELIVERY: 'Cash on delivery',
+  MPESA_MANUAL: 'M-Pesa (manual)',
+  BANK_TRANSFER: 'Bank transfer',
+  OTHER: 'Other',
+}
+
+interface PaymentFormDraft {
+  amountKes: string
+  method: ManualPaymentMethod
+  transactionReference: string
 }
 
 function getErrorMessage(error: unknown) {
@@ -53,6 +80,27 @@ export function OperationsOrdersPage({
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [busyReference, setBusyReference] = useState<string | null>(null)
+  const [deliveryFeeDrafts, setDeliveryFeeDrafts] = useState<
+    Record<string, string>
+  >({})
+  const [paymentSummaries, setPaymentSummaries] = useState<
+    Record<string, OrderPaymentSummary>
+  >({})
+  const [paymentForms, setPaymentForms] = useState<
+    Record<string, PaymentFormDraft>
+  >({})
+  const [paymentLoadingReference, setPaymentLoadingReference] = useState<
+    string | null
+  >(null)
+  const [paymentBusyReference, setPaymentBusyReference] = useState<
+    string | null
+  >(null)
+  const [expandedPaymentReference, setExpandedPaymentReference] = useState<
+    string | null
+  >(null)
+  const paymentIdempotencyRef = useRef<
+    Record<string, { key: string; fingerprint: string }>
+  >({})
 
   useEffect(() => {
     let active = true
@@ -104,6 +152,138 @@ export function OperationsOrdersPage({
       setError(getErrorMessage(updateError))
     } finally {
       setBusyReference(null)
+    }
+  }
+
+  const saveDeliveryFee = async (order: CustomerOrder) => {
+    const rawFee =
+      deliveryFeeDrafts[order.orderReference] ??
+      (order.deliveryFeeKes === null ? '' : String(order.deliveryFeeKes))
+    const deliveryFeeKes = Number(rawFee)
+    if (!rawFee.trim() || !Number.isFinite(deliveryFeeKes) || deliveryFeeKes < 0) {
+      setError('Enter a valid Nairobi delivery fee in KES.')
+      return
+    }
+
+    setBusyReference(order.orderReference)
+    setError('')
+    try {
+      const updated = await setAdminOrderDeliveryFee(
+        order.orderReference,
+        deliveryFeeKes,
+      )
+      setOrders((current) =>
+        current.map((item) =>
+          item.orderReference === updated.orderReference ? updated : item,
+        ),
+      )
+    } catch (updateError: unknown) {
+      setError(getErrorMessage(updateError))
+    } finally {
+      setBusyReference(null)
+    }
+  }
+
+  const togglePaymentDetails = async (orderReference: string) => {
+    if (expandedPaymentReference === orderReference) {
+      setExpandedPaymentReference(null)
+      return
+    }
+    setExpandedPaymentReference(orderReference)
+    if (paymentSummaries[orderReference]) return
+
+    setPaymentLoadingReference(orderReference)
+    setError('')
+    try {
+      const summary = await getOrderPaymentSummary(orderReference)
+      setPaymentSummaries((current) => ({
+        ...current,
+        [orderReference]: summary,
+      }))
+    } catch (loadError: unknown) {
+      setError(getErrorMessage(loadError))
+      setExpandedPaymentReference(null)
+    } finally {
+      setPaymentLoadingReference(null)
+    }
+  }
+
+  const paymentFormFor = (orderReference: string): PaymentFormDraft =>
+    paymentForms[orderReference] ?? {
+      amountKes: '',
+      method: 'MPESA_MANUAL',
+      transactionReference: '',
+    }
+
+  const updatePaymentForm = (
+    orderReference: string,
+    patch: Partial<PaymentFormDraft>,
+  ) => {
+    setPaymentForms((current) => ({
+      ...current,
+      [orderReference]: {
+        ...paymentFormFor(orderReference),
+        ...patch,
+      },
+    }))
+  }
+
+  const recordPayment = async (order: CustomerOrder) => {
+    const form = paymentFormFor(order.orderReference)
+    const amountKes = Number(form.amountKes)
+    const summary = paymentSummaries[order.orderReference]
+    if (
+      !summary ||
+      summary.outstandingKes === null ||
+      !form.amountKes.trim() ||
+      !Number.isFinite(amountKes) ||
+      amountKes <= 0 ||
+      amountKes > summary.outstandingKes
+    ) {
+      setError('Enter a valid payment amount no greater than the remaining balance.')
+      return
+    }
+
+    const paymentDetails = {
+      amountKes,
+      method: form.method,
+      transactionReference: form.transactionReference.trim() || null,
+    }
+    const fingerprint = JSON.stringify(paymentDetails)
+    const currentIdempotency = paymentIdempotencyRef.current[order.orderReference]
+    const idempotencyKey =
+      currentIdempotency?.fingerprint === fingerprint
+        ? currentIdempotency.key
+        : crypto.randomUUID()
+    paymentIdempotencyRef.current[order.orderReference] = {
+      key: idempotencyKey,
+      fingerprint,
+    }
+
+    setPaymentBusyReference(order.orderReference)
+    setError('')
+    try {
+      const updatedSummary = await recordManualOrderPayment(
+        order.orderReference,
+        { ...paymentDetails, idempotencyKey },
+      )
+      setPaymentSummaries((current) => ({
+        ...current,
+        [order.orderReference]: updatedSummary,
+      }))
+      delete paymentIdempotencyRef.current[order.orderReference]
+      setPaymentForms((current) => ({
+        ...current,
+        [order.orderReference]: {
+          ...form,
+          amountKes: '',
+          transactionReference: '',
+        },
+      }))
+    } catch (recordError: unknown) {
+      setError(getErrorMessage(recordError))
+    } finally {
+      setPaymentBusyReference(null)
     }
   }
 
@@ -246,13 +426,53 @@ export function OperationsOrdersPage({
                         {formatKes(order.itemSubtotalKes)}
                       </span>
                       <p className="mt-1 text-xs text-mocha">
-                        Delivery fee and final total remain pending.
+                        {order.deliveryFeeKes === null
+                          ? 'Delivery fee and final total await an admin quote.'
+                          : `Delivery ${formatKes(order.deliveryFeeKes)} · Total ${formatKes(order.orderTotalKes ?? order.itemSubtotalKes)}`}
                       </p>
                     </div>
+                    {mode === 'admin' &&
+                      order.status === 'PENDING_CONFIRMATION' && (
+                        <div className="flex flex-wrap items-end gap-3">
+                          <label className="grid gap-1 text-xs font-semibold text-mocha">
+                            Nairobi delivery fee (KES)
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={
+                                deliveryFeeDrafts[order.orderReference] ??
+                                (order.deliveryFeeKes === null
+                                  ? ''
+                                  : String(order.deliveryFeeKes))
+                              }
+                              onChange={(event) =>
+                                setDeliveryFeeDrafts((current) => ({
+                                  ...current,
+                                  [order.orderReference]: event.target.value,
+                                }))
+                              }
+                              className="min-h-10 w-44 border border-sand bg-cream px-3 text-sm text-brown"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={busyReference === order.orderReference}
+                            onClick={() => void saveDeliveryFee(order)}
+                            className="inline-flex min-h-10 items-center justify-center border border-brown px-4 text-sm font-semibold text-brown hover:bg-beige/50 disabled:opacity-50"
+                          >
+                            Save delivery quote
+                          </button>
+                        </div>
+                      )}
                     {action && (
                       <button
                         type="button"
-                        disabled={busyReference === order.orderReference}
+                        disabled={
+                          busyReference === order.orderReference ||
+                          (action.status === 'CONFIRMED' &&
+                            order.deliveryFeeKes === null)
+                        }
                         onClick={() => void updateStatus(order, action.status)}
                         className="inline-flex min-h-11 items-center justify-center rounded-full bg-brown px-5 text-sm font-semibold text-cream hover:bg-mocha disabled:opacity-50"
                       >
@@ -262,6 +482,188 @@ export function OperationsOrdersPage({
                       </button>
                     )}
                   </div>
+
+                  <div className="mt-5 border-t border-sand/40 pt-4">
+                    <button
+                      type="button"
+                      aria-expanded={
+                        expandedPaymentReference === order.orderReference
+                      }
+                      onClick={() =>
+                        void togglePaymentDetails(order.orderReference)
+                      }
+                      className="text-sm font-semibold text-brown underline underline-offset-4"
+                    >
+                      {paymentLoadingReference === order.orderReference
+                        ? 'Loading payment details…'
+                        : expandedPaymentReference === order.orderReference
+                          ? 'Hide payment details'
+                          : 'View or record payment'}
+                    </button>
+
+                    {expandedPaymentReference === order.orderReference && (
+                      <section
+                        aria-label={`Payments for order ${order.orderReference}`}
+                        className="mt-4 rounded-soft bg-cream/70 p-4 sm:p-5"
+                      >
+                        {paymentSummaries[order.orderReference] && (
+                          <>
+                            <div className="flex flex-wrap justify-between gap-2 text-sm">
+                              <span className="text-mocha">
+                                Received{' '}
+                                <span className="font-semibold text-brown">
+                                  {formatKes(
+                                    paymentSummaries[order.orderReference]
+                                      .collectedKes,
+                                  )}
+                                </span>
+                              </span>
+                              {paymentSummaries[order.orderReference]
+                                .outstandingKes !== null && (
+                                <span className="text-mocha">
+                                  Remaining{' '}
+                                  <span className="font-semibold text-brown">
+                                    {formatKes(
+                                      paymentSummaries[order.orderReference]
+                                        .outstandingKes!,
+                                    )}
+                                  </span>
+                                </span>
+                              )}
+                            </div>
+
+                            {paymentSummaries[order.orderReference].payments
+                              .length > 0 && (
+                              <ul className="mt-4 divide-y divide-sand/40 border-y border-sand/40">
+                                {paymentSummaries[order.orderReference].payments.map(
+                                  (payment) => (
+                                    <li
+                                      key={payment.id}
+                                      className="flex flex-wrap justify-between gap-2 py-3 text-xs"
+                                    >
+                                      <span className="text-brown">
+                                        {paymentMethodLabels[payment.method]} ·{' '}
+                                        {payment.recordedBy} ·{' '}
+                                        {formatDate(payment.confirmedAt)}
+                                        {payment.transactionReference &&
+                                          ` · Ref ${payment.transactionReference}`}
+                                      </span>
+                                      <span className="font-semibold text-brown">
+                                        {formatKes(payment.amountKes)}
+                                      </span>
+                                    </li>
+                                  ),
+                                )}
+                              </ul>
+                            )}
+
+                            {order.status === 'PENDING_CONFIRMATION' ||
+                            order.status === 'CANCELLED' ? (
+                              <p className="mt-4 text-sm text-mocha">
+                                Payments can be recorded after an order is
+                                confirmed.
+                              </p>
+                            ) : paymentSummaries[order.orderReference]
+                                .outstandingKes === 0 ? (
+                              <p className="mt-4 text-sm font-medium text-success">
+                                The order balance has been paid.
+                              </p>
+                            ) : (
+                              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                                <label className="grid gap-1 text-xs font-semibold text-mocha">
+                                  Amount received (KES)
+                                  <input
+                                    type="number"
+                                    min="0.01"
+                                    max={
+                                      paymentSummaries[order.orderReference]
+                                        .outstandingKes ?? undefined
+                                    }
+                                    step="0.01"
+                                    value={
+                                      paymentFormFor(order.orderReference)
+                                        .amountKes
+                                    }
+                                    onChange={(event) =>
+                                      updatePaymentForm(order.orderReference, {
+                                        amountKes: event.target.value,
+                                      })
+                                    }
+                                    className="min-h-10 border border-sand bg-white px-3 text-sm text-brown"
+                                  />
+                                </label>
+                                <label className="grid gap-1 text-xs font-semibold text-mocha">
+                                  Payment method
+                                  <select
+                                    value={
+                                      paymentFormFor(order.orderReference)
+                                        .method
+                                    }
+                                    onChange={(event) =>
+                                      updatePaymentForm(order.orderReference, {
+                                        method: event.target
+                                          .value as ManualPaymentMethod,
+                                      })
+                                    }
+                                    className="min-h-10 border border-sand bg-white px-3 text-sm text-brown"
+                                  >
+                                    {Object.entries(paymentMethodLabels).map(
+                                      ([method, label]) => (
+                                        <option key={method} value={method}>
+                                          {label}
+                                        </option>
+                                      ),
+                                    )}
+                                  </select>
+                                </label>
+                                {paymentFormFor(order.orderReference).method ===
+                                  'CASH_ON_DELIVERY' &&
+                                  order.status !== 'DELIVERED' && (
+                                    <p className="text-xs leading-5 text-mocha sm:col-span-2">
+                                      Cash on delivery can only be recorded
+                                      after confirming delivery.
+                                    </p>
+                                  )}
+                                <label className="grid gap-1 text-xs font-semibold text-mocha sm:col-span-2">
+                                  Transaction reference (optional)
+                                  <input
+                                    type="text"
+                                    maxLength={150}
+                                    value={
+                                      paymentFormFor(order.orderReference)
+                                        .transactionReference
+                                    }
+                                    onChange={(event) =>
+                                      updatePaymentForm(order.orderReference, {
+                                        transactionReference: event.target.value,
+                                      })
+                                    }
+                                    className="min-h-10 border border-sand bg-white px-3 text-sm text-brown"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    paymentBusyReference ===
+                                      order.orderReference ||
+                                    (paymentFormFor(order.orderReference)
+                                      .method === 'CASH_ON_DELIVERY' &&
+                                      order.status !== 'DELIVERED')
+                                  }
+                                  onClick={() => void recordPayment(order)}
+                                  className="inline-flex min-h-10 items-center justify-center rounded-full bg-brown px-4 text-sm font-semibold text-cream hover:bg-mocha disabled:opacity-50 sm:col-span-2 sm:justify-self-start"
+                                >
+                                  {paymentBusyReference === order.orderReference
+                                    ? 'Recording…'
+                                    : 'Record payment received'}
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </section>
+                    )}
+                  </div>
                 </article>
               )
             })}
@@ -269,9 +671,10 @@ export function OperationsOrdersPage({
         )}
 
         <p className="mt-8 border-l-2 border-mocha/50 pl-4 text-sm leading-6 text-mocha">
-          Orders can advance through confirmation, preparation and ready for
-          dispatch. Dispatch, delivery fees and payments remain pending until
-          their Phase 6 workflows are configured.
+          An admin must set the Nairobi delivery quote before an order can be
+          confirmed. Staff record manually verified payments against the
+          remaining order balance; cash on delivery is available only after
+          delivery is confirmed.
         </p>
       </PageContainer>
     </section>

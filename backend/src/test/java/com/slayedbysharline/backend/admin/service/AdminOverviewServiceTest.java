@@ -12,12 +12,14 @@ import com.slayedbysharline.backend.catalogue.persistence.ProductRepository;
 import com.slayedbysharline.backend.catalogue.persistence.ProductVariantRepository;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderStatus;
 import com.slayedbysharline.backend.orders.persistence.CustomerOrderRepository;
+import com.slayedbysharline.backend.personalorders.persistence.PersonalOrderRequestRepository;
 
 class AdminOverviewServiceTest {
 
 	private ProductRepository productRepository;
 	private ProductVariantRepository productVariantRepository;
 	private CustomerOrderRepository customerOrderRepository;
+	private PersonalOrderRequestRepository personalOrderRequestRepository;
 	private AdminOverviewService adminOverviewService;
 
 	@BeforeEach
@@ -25,10 +27,12 @@ class AdminOverviewServiceTest {
 		productRepository = mock(ProductRepository.class);
 		productVariantRepository = mock(ProductVariantRepository.class);
 		customerOrderRepository = mock(CustomerOrderRepository.class);
+		personalOrderRequestRepository = mock(PersonalOrderRequestRepository.class);
 		adminOverviewService = new AdminOverviewService(
 			productRepository,
 			productVariantRepository,
-			customerOrderRepository);
+			customerOrderRepository,
+			personalOrderRequestRepository);
 	}
 
 	@Test
@@ -40,6 +44,7 @@ class AdminOverviewServiceTest {
 			.thenReturn(9L);
 		when(customerOrderRepository.countByStatus(CustomerOrderStatus.PENDING_CONFIRMATION))
 			.thenReturn(3L);
+		when(personalOrderRequestRepository.countByReviewedAtIsNull()).thenReturn(2L);
 
 		var overview = adminOverviewService.getOverview();
 
@@ -48,5 +53,6 @@ class AdminOverviewServiceTest {
 		assertThat(overview.inactiveProductCount()).isEqualTo(1L);
 		assertThat(overview.availableReadyStockUnits()).isEqualTo(9L);
 		assertThat(overview.ordersAwaitingConfirmationCount()).isEqualTo(3L);
+		assertThat(overview.personalOrderRequestsCount()).isEqualTo(2L);
 	}
 }

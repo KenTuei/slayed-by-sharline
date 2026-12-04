@@ -42,6 +42,9 @@ public class UserAccount {
 	@Column(nullable = false)
 	private boolean enabled = true;
 
+	@Column(name = "auth_version", nullable = false)
+	private int authVersion;
+
 	@ElementCollection(fetch = FetchType.EAGER)
 	@CollectionTable(
 		name = "user_account_roles",
@@ -103,6 +106,15 @@ public class UserAccount {
 
 	public String getPasswordHash() {
 		return passwordHash;
+	}
+
+	public int getAuthVersion() {
+		return authVersion;
+	}
+
+	public void changePassword(String passwordHash) {
+		this.passwordHash = passwordHash;
+		authVersion++;
 	}
 
 	public boolean isEnabled() {

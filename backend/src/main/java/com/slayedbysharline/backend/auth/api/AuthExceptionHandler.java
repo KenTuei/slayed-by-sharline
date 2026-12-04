@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.slayedbysharline.backend.auth.service.EmailAlreadyRegisteredException;
+import com.slayedbysharline.backend.auth.service.PasswordChangeException;
 
 @RestControllerAdvice(assignableTypes = AuthController.class)
 public class AuthExceptionHandler {
@@ -38,6 +39,13 @@ public class AuthExceptionHandler {
 	public ResponseEntity<AuthErrorResponse> handleAuthenticationFailure(AuthenticationException exception) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
 			.body(new AuthErrorResponse("Email or password is incorrect.", Map.of()));
+	}
+
+	@ExceptionHandler(PasswordChangeException.class)
+	public ResponseEntity<AuthErrorResponse> handlePasswordChange(
+			PasswordChangeException exception) {
+		return ResponseEntity.status(exception.getStatus())
+			.body(new AuthErrorResponse(exception.getMessage(), Map.of()));
 	}
 
 	public record AuthErrorResponse(String message, Map<String, String> fieldErrors) {

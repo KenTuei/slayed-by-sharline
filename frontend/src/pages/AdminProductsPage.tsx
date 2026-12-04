@@ -25,6 +25,7 @@ interface VariantFormState {
   sizeLabel: string
   colorName: string
   priceKes: string
+  unitCostKes: string
   stockOnHand: string
   preorderEnabled: boolean
   active: boolean
@@ -43,6 +44,7 @@ const emptyVariantForm: VariantFormState = {
   sizeLabel: '',
   colorName: '',
   priceKes: '',
+  unitCostKes: '',
   stockOnHand: '0',
   preorderEnabled: false,
   active: true,
@@ -85,6 +87,8 @@ function formFromVariant(variant: AdminProductVariant): VariantFormState {
     sizeLabel: variant.sizeLabel ?? '',
     colorName: variant.colorName ?? '',
     priceKes: String(variant.priceKes),
+    unitCostKes:
+      variant.unitCostKes === null ? '' : String(variant.unitCostKes),
     stockOnHand: String(variant.stockOnHand),
     preorderEnabled: variant.preorderEnabled,
     active: variant.active,
@@ -97,6 +101,9 @@ function toVariantFields(form: VariantFormState) {
     sizeLabel: form.sizeLabel.trim() || null,
     colorName: form.colorName.trim() || null,
     priceKes: Number(form.priceKes),
+    unitCostKes: form.unitCostKes.trim()
+      ? Number(form.unitCostKes)
+      : null,
     stockOnHand: Number(form.stockOnHand),
     preorderEnabled: form.preorderEnabled,
     active: form.active,
@@ -565,6 +572,7 @@ export function AdminProductsPage() {
                               <th className="pb-3 pr-3 font-semibold">SKU</th>
                               <th className="pb-3 pr-3 font-semibold">Option</th>
                               <th className="pb-3 pr-3 font-semibold">Price</th>
+                              <th className="pb-3 pr-3 font-semibold">Unit cost</th>
                               <th className="pb-3 pr-3 font-semibold">
                                 Ready stock
                               </th>
@@ -589,6 +597,11 @@ export function AdminProductsPage() {
                                 </td>
                                 <td className="py-3 pr-3 text-brown">
                                   {formatKes(variant.priceKes)}
+                                </td>
+                                <td className="py-3 pr-3 text-brown">
+                                  {variant.unitCostKes === null
+                                    ? 'Not entered'
+                                    : formatKes(variant.unitCostKes)}
                                 </td>
                                 <td className="py-3 pr-3 text-brown">
                                   {variant.stockOnHand}
@@ -684,6 +697,25 @@ export function AdminProductsPage() {
                               }
                               className="min-h-11 border border-sand bg-white px-3"
                             />
+                          </label>
+                          <label className="grid gap-1.5 text-sm font-medium text-brown">
+                            Unit cost (KES)
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={variantForm.unitCostKes}
+                              onChange={(event) =>
+                                setVariantForm((current) => ({
+                                  ...current,
+                                  unitCostKes: event.target.value,
+                                }))
+                              }
+                              className="min-h-11 border border-sand bg-white px-3"
+                            />
+                            <span className="text-xs font-normal text-mocha">
+                              Purchase cost used for gross profit reporting.
+                            </span>
                           </label>
                           <label className="grid gap-1.5 text-sm font-medium text-brown">
                             Ready stock quantity

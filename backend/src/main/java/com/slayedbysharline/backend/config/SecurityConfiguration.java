@@ -78,6 +78,7 @@ public class SecurityConfiguration {
 				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
+				.requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
 				.requestMatchers("/api/admin", "/api/admin/**").hasRole("ADMIN")
 				.requestMatchers("/api/operations", "/api/operations/**").hasAnyRole("ADMIN", "OPERATIONS")
 				.requestMatchers("/api/customer", "/api/customer/**").hasRole("CUSTOMER")

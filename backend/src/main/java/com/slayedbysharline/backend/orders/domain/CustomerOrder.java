@@ -68,6 +68,9 @@ public class CustomerOrder {
 	@Column(name = "order_total_kes", precision = 12, scale = 2)
 	private BigDecimal orderTotalKes;
 
+	@Column(name = "delivered_at")
+	private Instant deliveredAt;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -120,10 +123,32 @@ public class CustomerOrder {
 	}
 
 	public void advanceTo(CustomerOrderStatus nextStatus) {
+		if (nextStatus == CustomerOrderStatus.CONFIRMED && deliveryFeeKes == null) {
+			throw new IllegalStateException(
+				"An admin must set the Nairobi delivery fee before order confirmation.");
+		}
+		if (nextStatus == CustomerOrderStatus.DELIVERED && orderTotalKes == null) {
+			throw new IllegalStateException("A final order total is required before delivery.");
+		}
 		if (status.nextFulfillmentStatus().filter(nextStatus::equals).isEmpty()) {
 			throw new IllegalArgumentException("Invalid order status transition.");
 		}
 		status = nextStatus;
+		if (nextStatus == CustomerOrderStatus.DELIVERED) {
+			deliveredAt = Instant.now();
+		}
+	}
+
+	public void setDeliveryFeeKes(BigDecimal deliveryFeeKes) {
+		if (status != CustomerOrderStatus.PENDING_CONFIRMATION) {
+			throw new IllegalStateException(
+				"Delivery pricing can only be set before an order is confirmed.");
+		}
+		if (deliveryFeeKes == null || deliveryFeeKes.signum() < 0) {
+			throw new IllegalArgumentException("A valid Nairobi delivery fee is required.");
+		}
+		this.deliveryFeeKes = deliveryFeeKes;
+		this.orderTotalKes = itemSubtotalKes.add(deliveryFeeKes);
 	}
 
 	public void setItemSubtotalKes(BigDecimal itemSubtotalKes) {
@@ -184,6 +209,10 @@ public class CustomerOrder {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public Instant getDeliveredAt() {
+		return deliveredAt;
 	}
 
 	public List<CustomerOrderItem> getItems() {

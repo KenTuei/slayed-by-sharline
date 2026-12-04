@@ -26,6 +26,8 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, UU
 
 	Optional<CustomerOrder> findByOrderReferenceAndCustomer_Id(String orderReference, UUID customerId);
 
+	Optional<CustomerOrder> findByOrderReference(String orderReference);
+
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select customerOrder from CustomerOrder customerOrder where customerOrder.orderReference = :reference")
 	Optional<CustomerOrder> findByOrderReferenceForUpdate(

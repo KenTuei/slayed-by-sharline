@@ -22,6 +22,8 @@ public class OperationsOverviewService {
 			orderRepository.countByStatus(CustomerOrderStatus.PENDING_CONFIRMATION),
 			orderRepository.countByStatus(CustomerOrderStatus.CONFIRMED),
 			orderRepository.countByStatus(CustomerOrderStatus.PROCESSING),
-			orderRepository.countByStatus(CustomerOrderStatus.READY_FOR_DISPATCH));
+			orderRepository.countByStatus(CustomerOrderStatus.READY_FOR_DISPATCH),
+			orderRepository.countByStatus(CustomerOrderStatus.OUT_FOR_DELIVERY),
+			orderRepository.countByStatus(CustomerOrderStatus.DELIVERED));
 	}
 }

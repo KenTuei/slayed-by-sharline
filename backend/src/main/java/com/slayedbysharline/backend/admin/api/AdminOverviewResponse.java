@@ -5,5 +5,6 @@ public record AdminOverviewResponse(
 	long draftProductCount,
 	long inactiveProductCount,
 	long availableReadyStockUnits,
-	long ordersAwaitingConfirmationCount) {
+	long ordersAwaitingConfirmationCount,
+	long personalOrderRequestsCount) {
 }

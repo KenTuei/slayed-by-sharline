@@ -1,6 +1,7 @@
 package com.slayedbysharline.backend.auth.security;
 
 import java.util.Base64;
+import java.util.UUID;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -9,6 +10,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -16,6 +21,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
 
 @Configuration
 public class JwtConfiguration {
@@ -45,11 +51,44 @@ public class JwtConfiguration {
 	@Bean
 	JwtDecoder authJwtDecoder(
 			SecretKey authJwtSecretKey,
-			@Value("${app.auth.jwt.issuer:slayed-by-sharline}") String issuer) {
+			@Value("${app.auth.jwt.issuer:slayed-by-sharline}") String issuer,
+			UserAccountRepository userAccountRepository) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(authJwtSecretKey)
 			.macAlgorithm(MacAlgorithm.HS256)
 			.build();
-		decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
+		OAuth2TokenValidator<Jwt> accountSessionValidator = jwt -> {
+			UUID accountId;
+			try {
+				accountId = UUID.fromString(jwt.getSubject());
+			}
+			catch (IllegalArgumentException exception) {
+				return invalidSession();
+			}
+			Object authVersionClaim = jwt.getClaim("authVersion");
+			Integer authVersion = authVersionClaim instanceof Number number
+				? number.intValue()
+				: null;
+			return userAccountRepository.findById(accountId)
+				.filter(account -> account.isEnabled()
+					&& authVersion != null
+					&& account.getAuthVersion() == authVersion)
+				.map(ignored -> OAuth2TokenValidatorResult.success())
+				.orElseGet(JwtConfiguration::invalidSession);
+		};
+		OAuth2TokenValidator<Jwt> standardValidator =
+			JwtValidators.createDefaultWithIssuer(issuer);
+		decoder.setJwtValidator(jwt -> {
+			OAuth2TokenValidatorResult standardResult = standardValidator.validate(jwt);
+			if (standardResult.hasErrors()) {
+				return standardResult;
+			}
+			return accountSessionValidator.validate(jwt);
+		});
 		return decoder;
+	}
+
+	private static OAuth2TokenValidatorResult invalidSession() {
+		return OAuth2TokenValidatorResult.failure(
+			new OAuth2Error("invalid_token", "The account session is no longer valid.", null));
 	}
 }

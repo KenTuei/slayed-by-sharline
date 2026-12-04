@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import { getAdminOverview } from '../services/admin'
 import type { AdminOverview } from '../services/admin'
@@ -32,6 +33,11 @@ const overviewCards: Array<{
     label: 'Orders awaiting confirmation',
     value: 'ordersAwaitingConfirmationCount',
     description: 'Customer orders not yet confirmed',
+  },
+  {
+    label: 'Personal Orders enquiries',
+    value: 'personalOrderRequestsCount',
+    description: 'Requests outside the regular catalogue',
   },
 ]
 
@@ -137,10 +143,12 @@ export function AdminDashboardPage() {
                 </article>
               ))}
             </div>
-            <p className="mt-6 border-l-2 border-mocha/50 pl-4 text-sm leading-6 text-mocha">
-              Sales totals, payment status and delivery progress are not shown
-              yet. Delivery fees and payment processing are not configured.
-            </p>
+            <Link
+              to="/admin/reports"
+              className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-brown px-5 text-sm font-semibold text-cream hover:bg-mocha"
+            >
+              View sales &amp; business reports
+            </Link>
           </>
         ) : (
           <p className="mt-8 border border-sand/50 bg-white/60 p-5 text-sm text-mocha">

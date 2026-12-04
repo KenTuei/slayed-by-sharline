@@ -114,6 +114,7 @@ public class AdminProductService {
 			request.priceKes(),
 			request.stockOnHand(),
 			request.preorderEnabled());
+		variant.updateUnitCostKes(request.unitCostKes());
 		if (!request.active()) {
 			variant.updateDetails(
 				sku,
@@ -161,6 +162,7 @@ public class AdminProductService {
 			request.stockOnHand(),
 			request.preorderEnabled(),
 			request.active());
+		variant.updateUnitCostKes(request.unitCostKes());
 		return toResponse(product, variantRepository.findAllByProduct_IdOrderBySkuAsc(productId));
 	}
 
@@ -201,6 +203,7 @@ public class AdminProductService {
 			variant.getSizeLabel(),
 			variant.getColorName(),
 			variant.getPriceKes(),
+			variant.getUnitCostKes(),
 			variant.getStockOnHand(),
 			variant.isPreorderEnabled(),
 			variant.isActive());

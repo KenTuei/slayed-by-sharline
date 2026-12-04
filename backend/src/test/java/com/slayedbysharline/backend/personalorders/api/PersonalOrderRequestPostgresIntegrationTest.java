@@ -20,6 +20,8 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.slayedbysharline.backend.admin.service.AdminPersonalOrderService;
+
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @EnabledIfEnvironmentVariable(
 	named = "RUN_POSTGRES_INTEGRATION_TESTS",
@@ -31,6 +33,9 @@ class PersonalOrderRequestPostgresIntegrationTest {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private AdminPersonalOrderService adminPersonalOrderService;
 
 	@Test
 	void persistsValidEnquiryAndRejectsInvalidRequest() throws IOException, InterruptedException {
@@ -58,6 +63,18 @@ class PersonalOrderRequestPostgresIntegrationTest {
 			assertThat(submission.statusCode()).isEqualTo(HttpStatus.CREATED.value());
 			assertThat(submission.body()).contains("not a confirmed purchase");
 			assertThat(countEnquiries(fullName, description)).isEqualTo(1);
+			assertThat(adminPersonalOrderService.listRequests())
+				.anySatisfy(enquiry -> {
+					assertThat(enquiry.fullName()).isEqualTo(fullName);
+					assertThat(enquiry.description()).isEqualTo(description);
+					assertThat(enquiry.reviewedAt()).isNull();
+				});
+			var newEnquiry = adminPersonalOrderService.listRequests().stream()
+				.filter(enquiry -> enquiry.fullName().equals(fullName))
+				.findFirst()
+				.orElseThrow();
+			assertThat(adminPersonalOrderService.markReviewed(newEnquiry.id()).reviewedAt())
+				.isNotNull();
 
 			HttpResponse<String> invalidSubmission = post(httpClient, """
 				{

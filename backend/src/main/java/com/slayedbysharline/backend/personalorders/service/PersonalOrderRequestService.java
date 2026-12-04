@@ -2,6 +2,7 @@ package com.slayedbysharline.backend.personalorders.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 
 import com.slayedbysharline.backend.personalorders.api.CreatePersonalOrderRequest;
 import com.slayedbysharline.backend.personalorders.domain.PersonalOrderRequest;
@@ -11,10 +12,13 @@ import com.slayedbysharline.backend.personalorders.persistence.PersonalOrderRequ
 public class PersonalOrderRequestService {
 
 	private final PersonalOrderRequestRepository personalOrderRequestRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public PersonalOrderRequestService(
-			PersonalOrderRequestRepository personalOrderRequestRepository) {
+			PersonalOrderRequestRepository personalOrderRequestRepository,
+			ApplicationEventPublisher eventPublisher) {
 		this.personalOrderRequestRepository = personalOrderRequestRepository;
+		this.eventPublisher = eventPublisher;
 	}
 
 	@Transactional
@@ -26,6 +30,8 @@ public class PersonalOrderRequestService {
 			request.description(),
 			request.referenceUrl());
 
-		return personalOrderRequestRepository.save(personalOrderRequest);
+		PersonalOrderRequest saved = personalOrderRequestRepository.save(personalOrderRequest);
+		eventPublisher.publishEvent(new PersonalOrderRequestSubmittedEvent(saved));
+		return saved;
 	}
 }

@@ -1,9 +1,11 @@
 package com.slayedbysharline.backend.auth.service;
 
 import java.util.Locale;
+import java.util.UUID;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.slayedbysharline.backend.auth.api.RegisterRequest;
+import com.slayedbysharline.backend.auth.api.ChangePasswordRequest;
 import com.slayedbysharline.backend.auth.domain.UserAccount;
 import com.slayedbysharline.backend.auth.domain.UserRole;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
@@ -62,6 +65,26 @@ public class AuthService {
 			UsernamePasswordAuthenticationToken.unauthenticated(normalizedEmail, password));
 		return userAccountRepository.findByEmail(authentication.getName())
 			.orElseThrow(() -> new IllegalStateException("Authenticated account could not be loaded."));
+	}
+
+	@Transactional
+	public UserAccount changePassword(UUID accountId, ChangePasswordRequest request) {
+		UserAccount account = userAccountRepository.findByIdForUpdate(accountId)
+			.orElseThrow(() -> new PasswordChangeException(
+				"Your account could not be found.",
+				HttpStatus.UNAUTHORIZED));
+		if (!passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {
+			throw new PasswordChangeException(
+				"Your current password is incorrect.",
+				HttpStatus.UNAUTHORIZED);
+		}
+		if (passwordEncoder.matches(request.newPassword(), account.getPasswordHash())) {
+			throw new PasswordChangeException(
+				"Choose a new password that is different from your current password.",
+				HttpStatus.BAD_REQUEST);
+		}
+		account.changePassword(passwordEncoder.encode(request.newPassword()));
+		return account;
 	}
 
 	private String normalizeEmail(String email) {

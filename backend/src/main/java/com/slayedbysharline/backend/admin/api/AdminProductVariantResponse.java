@@ -9,6 +9,7 @@ public record AdminProductVariantResponse(
 		String sizeLabel,
 		String colorName,
 		BigDecimal priceKes,
+		BigDecimal unitCostKes,
 		int stockOnHand,
 		boolean preorderEnabled,
 		boolean active) {

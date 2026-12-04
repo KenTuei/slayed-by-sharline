@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.persistence.EntityManager;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.slayedbysharline.backend.admin.service.AdminOverviewService;
+import com.slayedbysharline.backend.admin.persistence.AdminReportsRepository;
 import com.slayedbysharline.backend.auth.domain.UserAccount;
 import com.slayedbysharline.backend.auth.domain.UserRole;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
@@ -35,7 +37,12 @@ import com.slayedbysharline.backend.catalogue.persistence.ProductVariantReposito
 import com.slayedbysharline.backend.orders.api.PlaceOrderRequest;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderStatus;
 import com.slayedbysharline.backend.orders.domain.OrderFulfillmentType;
+import com.slayedbysharline.backend.orders.domain.OrderPaymentMethod;
+import com.slayedbysharline.backend.orders.api.RecordManualPaymentRequest;
+import com.slayedbysharline.backend.orders.persistence.CustomerOrderPaymentAuditRepository;
+import com.slayedbysharline.backend.orders.persistence.CustomerOrderRepository;
 import com.slayedbysharline.backend.orders.service.CustomerOrderService;
+import com.slayedbysharline.backend.orders.service.OrderPaymentService;
 import com.slayedbysharline.backend.orders.service.OperationsOrderService;
 
 @SpringBootTest
@@ -66,7 +73,19 @@ class CustomerOrderPostgresIntegrationTest {
 	private AdminOverviewService adminOverviewService;
 
 	@Autowired
+	private AdminReportsRepository adminReportsRepository;
+
+	@Autowired
 	private OperationsOrderService operationsOrderService;
+
+	@Autowired
+	private OrderPaymentService orderPaymentService;
+
+	@Autowired
+	private CustomerOrderPaymentAuditRepository paymentAuditRepository;
+
+	@Autowired
+	private CustomerOrderRepository customerOrderRepository;
 
 	@PersistenceContext
 	private EntityManager entityManager;
@@ -90,14 +109,16 @@ class CustomerOrderPostgresIntegrationTest {
 			"Cart integration product",
 			"Test product for order integration coverage.",
 			ProductStatus.ACTIVE));
-		ProductVariant variant = variantRepository.saveAndFlush(new ProductVariant(
+		ProductVariant variant = new ProductVariant(
 			product,
 			"cart-integration-" + token,
 			"40",
 			"Mocha",
 			new BigDecimal("1500.00"),
 			2,
-			true));
+			true);
+		variant.updateUnitCostKes(new BigDecimal("800.00"));
+		variant = variantRepository.saveAndFlush(variant);
 		var overviewWithProduct = adminOverviewService.getOverview();
 		assertThat(overviewWithProduct.activeProductCount())
 			.isEqualTo(initialOverview.activeProductCount() + 1);
@@ -152,6 +173,13 @@ class CustomerOrderPostgresIntegrationTest {
 			.containsExactlyInAnyOrder(
 				OrderFulfillmentType.READY_STOCK,
 				OrderFulfillmentType.PREORDER);
+		entityManager.flush();
+		entityManager.clear();
+		assertThat(customerOrderRepository.findByOrderReferenceForUpdate(order.orderReference())
+			.orElseThrow()
+			.getItems())
+			.allSatisfy(item ->
+				assertThat(item.getUnitCostKes()).isEqualByComparingTo("800.00"));
 
 		entityManager.flush();
 		entityManager.clear();
@@ -166,11 +194,19 @@ class CustomerOrderPostgresIntegrationTest {
 		assertThat(cancelled.status()).isEqualTo(CustomerOrderStatus.CANCELLED);
 		assertThat(variantRepository.findById(variant.getId()).orElseThrow().getStockOnHand())
 			.isEqualTo(2);
+		var totalsBeforeCancelledOrder = adminReportsRepository.getPeriodTotals(
+			Instant.now().minusSeconds(31L * 86_400),
+			Instant.now().plusSeconds(1));
 		var overviewAfterCancellation = adminOverviewService.getOverview();
 		assertThat(overviewAfterCancellation.ordersAwaitingConfirmationCount())
 			.isEqualTo(initialOverview.ordersAwaitingConfirmationCount());
 		assertThat(overviewAfterCancellation.availableReadyStockUnits())
 			.isEqualTo(initialOverview.availableReadyStockUnits() + 2);
+		var totalsAfterCancelledOrder = adminReportsRepository.getPeriodTotals(
+			Instant.now().minusSeconds(31L * 86_400),
+			Instant.now().plusSeconds(1));
+		assertThat(totalsAfterCancelledOrder.salesValueKes())
+			.isEqualByComparingTo(totalsBeforeCancelledOrder.salesValueKes());
 
 		cartService.addItem(customer.getId(), new CartItemRequest(variant.getId(), 1));
 		cartService.removeItem(customer.getId(), variant.getId());
@@ -196,25 +232,142 @@ class CustomerOrderPostgresIntegrationTest {
 				"Test Street",
 				"Test Estate",
 				"Test Building"));
+		UserAccount staff = userAccountRepository.saveAndFlush(new UserAccount(
+			"Cart Integration Operator",
+			"cart-operator-" + token + "@example.com",
+			"test-password-hash",
+			UserRole.OPERATIONS));
 		assertThatThrownBy(() ->
 			operationsOrderService.updateStatus(
 				nextOrder.orderReference(),
-				CustomerOrderStatus.PROCESSING))
+				CustomerOrderStatus.CONFIRMED,
+				staff.getId()))
 			.isInstanceOf(ResponseStatusException.class)
 			.satisfies(exception -> assertThat(((ResponseStatusException) exception).getStatusCode())
 				.isEqualTo(HttpStatus.CONFLICT));
+		var pricedOrder = operationsOrderService.setDeliveryFee(
+			nextOrder.orderReference(),
+			new BigDecimal("350.00"));
+		assertThat(pricedOrder.deliveryFeeKes()).isEqualByComparingTo("350.00");
+		assertThat(pricedOrder.orderTotalKes()).isEqualByComparingTo(
+			pricedOrder.itemSubtotalKes().add(new BigDecimal("350.00")));
 		assertThat(operationsOrderService.updateStatus(
 			nextOrder.orderReference(),
-			CustomerOrderStatus.CONFIRMED).status())
+			CustomerOrderStatus.CONFIRMED,
+			staff.getId()).status())
 			.isEqualTo(CustomerOrderStatus.CONFIRMED);
 		assertThat(operationsOrderService.updateStatus(
 			nextOrder.orderReference(),
-			CustomerOrderStatus.PROCESSING).status())
+			CustomerOrderStatus.PROCESSING,
+			staff.getId()).status())
 			.isEqualTo(CustomerOrderStatus.PROCESSING);
 		assertThat(operationsOrderService.updateStatus(
 			nextOrder.orderReference(),
-			CustomerOrderStatus.READY_FOR_DISPATCH).status())
+			CustomerOrderStatus.READY_FOR_DISPATCH,
+			staff.getId()).status())
 			.isEqualTo(CustomerOrderStatus.READY_FOR_DISPATCH);
+
+		Instant reportStart = Instant.now().minusSeconds(60);
+		Instant reportEnd = Instant.now().plusSeconds(300);
+		entityManager.flush();
+		var metricsBeforePayment = adminReportsRepository.getPeriodTotals(
+			reportStart,
+			reportEnd);
+		RecordManualPaymentRequest cashOnDeliveryBeforeDelivery =
+			new RecordManualPaymentRequest(
+			new BigDecimal("100.00"),
+			OrderPaymentMethod.CASH_ON_DELIVERY,
+			null,
+			UUID.randomUUID());
+		assertThatThrownBy(() -> orderPaymentService.recordManualPayment(
+			nextOrder.orderReference(),
+			staff.getId(),
+			cashOnDeliveryBeforeDelivery))
+			.isInstanceOf(ResponseStatusException.class)
+			.satisfies(exception -> assertThat(((ResponseStatusException) exception).getStatusCode())
+			.isEqualTo(HttpStatus.CONFLICT));
+
+		long auditCountBeforePayment = paymentAuditRepository.count();
+		RecordManualPaymentRequest deposit = new RecordManualPaymentRequest(
+			new BigDecimal("300.00"),
+			OrderPaymentMethod.MPESA_MANUAL,
+			"MANUAL-" + token,
+			UUID.randomUUID());
+		var depositSummary = orderPaymentService.recordManualPayment(
+			nextOrder.orderReference(),
+			staff.getId(),
+			deposit);
+		assertThat(depositSummary.collectedKes()).isEqualByComparingTo("300.00");
+		assertThat(depositSummary.outstandingKes()).isEqualByComparingTo("1550.00");
+		var retriedDeposit = orderPaymentService.recordManualPayment(
+			nextOrder.orderReference(),
+			staff.getId(),
+			deposit);
+		assertThat(retriedDeposit.payments()).hasSize(1);
+		var metricsAfterDeposit = adminReportsRepository.getPeriodTotals(
+			reportStart,
+			reportEnd);
+		assertThat(metricsAfterDeposit.collectionsKes().subtract(
+			metricsBeforePayment.collectionsKes())).isEqualByComparingTo("300.00");
+
+		RecordManualPaymentRequest overpayment = new RecordManualPaymentRequest(
+			new BigDecimal("1550.01"),
+			OrderPaymentMethod.BANK_TRANSFER,
+			null,
+			UUID.randomUUID());
+		assertThatThrownBy(() -> orderPaymentService.recordManualPayment(
+			nextOrder.orderReference(),
+			staff.getId(),
+			overpayment))
+			.isInstanceOf(ResponseStatusException.class)
+			.satisfies(exception -> assertThat(((ResponseStatusException) exception).getStatusCode())
+			.isEqualTo(HttpStatus.CONFLICT));
+
+		entityManager.flush();
+		assertThat(operationsOrderService.updateStatus(
+			nextOrder.orderReference(),
+			CustomerOrderStatus.OUT_FOR_DELIVERY,
+			staff.getId()).status())
+			.isEqualTo(CustomerOrderStatus.OUT_FOR_DELIVERY);
+		var delivered = operationsOrderService.updateStatus(
+			nextOrder.orderReference(),
+			CustomerOrderStatus.DELIVERED,
+			staff.getId());
+		assertThat(delivered.status()).isEqualTo(CustomerOrderStatus.DELIVERED);
+		assertThat(delivered.deliveredAt()).isNotNull();
+		entityManager.flush();
+		var metricsAfterDelivery = adminReportsRepository.getPeriodTotals(
+			reportStart,
+			reportEnd);
+		assertThat(metricsAfterDelivery.salesValueKes().subtract(
+			metricsAfterDeposit.salesValueKes())).isEqualByComparingTo("1850.00");
+		assertThat(metricsAfterDelivery.collectionsKes())
+			.isEqualByComparingTo(metricsAfterDeposit.collectionsKes());
+
+		RecordManualPaymentRequest cashOnDelivery = new RecordManualPaymentRequest(
+			new BigDecimal("1550.00"),
+			OrderPaymentMethod.CASH_ON_DELIVERY,
+			null,
+			UUID.randomUUID());
+		var settledSummary = orderPaymentService.recordManualPayment(
+			nextOrder.orderReference(),
+			staff.getId(),
+			cashOnDelivery);
+		assertThat(settledSummary.collectedKes()).isEqualByComparingTo("1850.00");
+		assertThat(settledSummary.outstandingKes()).isEqualByComparingTo("0.00");
+		assertThat(settledSummary.payments()).hasSize(2);
+		assertThat(paymentAuditRepository.count()).isEqualTo(auditCountBeforePayment + 2);
+
+		entityManager.flush();
+		entityManager.clear();
+		var savedDeliveredOrder = customerOrderRepository
+			.findByOrderReferenceForUpdate(nextOrder.orderReference())
+			.orElseThrow();
+		assertThat(savedDeliveredOrder.getDeliveredAt()).isNotNull();
+		var monthlyReports = adminReportsRepository.getGrossProfit(
+			reportStart,
+			reportEnd);
+		assertThat(monthlyReports.missingCostOrderCount()).isGreaterThanOrEqualTo(1);
 
 		UserAccount otherCustomer = userAccountRepository.saveAndFlush(new UserAccount(
 			"Other Integration Customer",

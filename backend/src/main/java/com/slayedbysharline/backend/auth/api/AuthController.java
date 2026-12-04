@@ -18,8 +18,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.slayedbysharline.backend.auth.api.ChangePasswordRequest;
 import com.slayedbysharline.backend.auth.domain.UserAccount;
 import com.slayedbysharline.backend.auth.domain.UserRole;
+import com.slayedbysharline.backend.auth.api.ChangePasswordRequest;
 import com.slayedbysharline.backend.auth.security.AuthCookieService;
 import com.slayedbysharline.backend.auth.service.AuthService;
 import com.slayedbysharline.backend.auth.service.JwtTokenService;
@@ -39,6 +41,20 @@ public class AuthController {
 		this.authService = authService;
 		this.jwtTokenService = jwtTokenService;
 		this.authCookieService = authCookieService;
+	}
+
+	@PostMapping("/change-password")
+	public ResponseEntity<Void> changePassword(
+			@Valid @RequestBody ChangePasswordRequest request,
+			@AuthenticationPrincipal Jwt jwt,
+			HttpServletResponse response) {
+		UserAccount account = authService.changePassword(
+			UUID.fromString(jwt.getSubject()),
+			request);
+		setAuthCookie(response, account);
+		return ResponseEntity.noContent()
+			.cacheControl(CacheControl.noStore())
+			.build();
 	}
 
 	@GetMapping("/csrf")
