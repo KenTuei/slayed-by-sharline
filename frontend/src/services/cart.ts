@@ -45,7 +45,12 @@ export interface DeliveryDetails {
   buildingOrLandmark: string
 }
 
-export type OrderStatus = 'PENDING_CONFIRMATION' | 'CANCELLED'
+export type OrderStatus =
+  | 'PENDING_CONFIRMATION'
+  | 'CONFIRMED'
+  | 'PROCESSING'
+  | 'READY_FOR_DISPATCH'
+  | 'CANCELLED'
 export type OrderFulfillmentType = 'READY_STOCK' | 'PREORDER'
 
 export interface OrderItem {

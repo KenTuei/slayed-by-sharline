@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.slayedbysharline.backend.admin.service.AdminOverviewService;
 import com.slayedbysharline.backend.auth.domain.UserAccount;
 import com.slayedbysharline.backend.auth.domain.UserRole;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
@@ -35,6 +36,7 @@ import com.slayedbysharline.backend.orders.api.PlaceOrderRequest;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderStatus;
 import com.slayedbysharline.backend.orders.domain.OrderFulfillmentType;
 import com.slayedbysharline.backend.orders.service.CustomerOrderService;
+import com.slayedbysharline.backend.orders.service.OperationsOrderService;
 
 @SpringBootTest
 @EnabledIfEnvironmentVariable(
@@ -60,12 +62,19 @@ class CustomerOrderPostgresIntegrationTest {
 	@Autowired
 	private CustomerOrderService orderService;
 
+	@Autowired
+	private AdminOverviewService adminOverviewService;
+
+	@Autowired
+	private OperationsOrderService operationsOrderService;
+
 	@PersistenceContext
 	private EntityManager entityManager;
 
 	@Test
 	@Transactional
 	void pricesOrdersOnTheServerReservesReadyStockAndRestoresItWhenCancelled() {
+		var initialOverview = adminOverviewService.getOverview();
 		String token = UUID.randomUUID().toString();
 		UserAccount customer = userAccountRepository.saveAndFlush(new UserAccount(
 			"Cart Integration Customer",
@@ -89,6 +98,11 @@ class CustomerOrderPostgresIntegrationTest {
 			new BigDecimal("1500.00"),
 			2,
 			true));
+		var overviewWithProduct = adminOverviewService.getOverview();
+		assertThat(overviewWithProduct.activeProductCount())
+			.isEqualTo(initialOverview.activeProductCount() + 1);
+		assertThat(overviewWithProduct.availableReadyStockUnits())
+			.isEqualTo(initialOverview.availableReadyStockUnits() + 2);
 
 		var added = cartService.addItem(
 			customer.getId(),
@@ -128,6 +142,11 @@ class CustomerOrderPostgresIntegrationTest {
 		assertThat(order.itemSubtotalKes()).isEqualByComparingTo("6000.00");
 		assertThat(order.deliveryFeeKes()).isNull();
 		assertThat(order.orderTotalKes()).isNull();
+		var overviewWithOrder = adminOverviewService.getOverview();
+		assertThat(overviewWithOrder.ordersAwaitingConfirmationCount())
+			.isEqualTo(initialOverview.ordersAwaitingConfirmationCount() + 1);
+		assertThat(overviewWithOrder.availableReadyStockUnits())
+			.isEqualTo(initialOverview.availableReadyStockUnits());
 		assertThat(order.items())
 			.extracting("fulfillmentType")
 			.containsExactlyInAnyOrder(
@@ -147,10 +166,55 @@ class CustomerOrderPostgresIntegrationTest {
 		assertThat(cancelled.status()).isEqualTo(CustomerOrderStatus.CANCELLED);
 		assertThat(variantRepository.findById(variant.getId()).orElseThrow().getStockOnHand())
 			.isEqualTo(2);
+		var overviewAfterCancellation = adminOverviewService.getOverview();
+		assertThat(overviewAfterCancellation.ordersAwaitingConfirmationCount())
+			.isEqualTo(initialOverview.ordersAwaitingConfirmationCount());
+		assertThat(overviewAfterCancellation.availableReadyStockUnits())
+			.isEqualTo(initialOverview.availableReadyStockUnits() + 2);
 
 		cartService.addItem(customer.getId(), new CartItemRequest(variant.getId(), 1));
 		cartService.removeItem(customer.getId(), variant.getId());
 		assertThat(cartService.getCart(customer.getId()).items()).isEmpty();
+
+		ProductVariant workflowVariant = variantRepository.saveAndFlush(new ProductVariant(
+			product,
+			"cart-workflow-" + token,
+			"41",
+			"Mocha",
+			new BigDecimal("1500.00"),
+			1,
+			false));
+		cartService.addItem(
+			customer.getId(),
+			new CartItemRequest(workflowVariant.getId(), 1));
+		var nextOrder = orderService.placeOrder(
+			customer.getId(),
+			new PlaceOrderRequest(
+				"Cart Integration Customer",
+				"cart-integration-" + token + "@example.com",
+				"+254700000000",
+				"Test Street",
+				"Test Estate",
+				"Test Building"));
+		assertThatThrownBy(() ->
+			operationsOrderService.updateStatus(
+				nextOrder.orderReference(),
+				CustomerOrderStatus.PROCESSING))
+			.isInstanceOf(ResponseStatusException.class)
+			.satisfies(exception -> assertThat(((ResponseStatusException) exception).getStatusCode())
+				.isEqualTo(HttpStatus.CONFLICT));
+		assertThat(operationsOrderService.updateStatus(
+			nextOrder.orderReference(),
+			CustomerOrderStatus.CONFIRMED).status())
+			.isEqualTo(CustomerOrderStatus.CONFIRMED);
+		assertThat(operationsOrderService.updateStatus(
+			nextOrder.orderReference(),
+			CustomerOrderStatus.PROCESSING).status())
+			.isEqualTo(CustomerOrderStatus.PROCESSING);
+		assertThat(operationsOrderService.updateStatus(
+			nextOrder.orderReference(),
+			CustomerOrderStatus.READY_FOR_DISPATCH).status())
+			.isEqualTo(CustomerOrderStatus.READY_FOR_DISPATCH);
 
 		UserAccount otherCustomer = userAccountRepository.saveAndFlush(new UserAccount(
 			"Other Integration Customer",

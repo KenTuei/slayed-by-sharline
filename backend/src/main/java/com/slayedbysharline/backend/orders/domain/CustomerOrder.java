@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.persistence.CascadeType;
@@ -116,6 +117,13 @@ public class CustomerOrder {
 
 	public void cancel() {
 		status = CustomerOrderStatus.CANCELLED;
+	}
+
+	public void advanceTo(CustomerOrderStatus nextStatus) {
+		if (status.nextFulfillmentStatus().filter(nextStatus::equals).isEmpty()) {
+			throw new IllegalArgumentException("Invalid order status transition.");
+		}
+		status = nextStatus;
 	}
 
 	public void setItemSubtotalKes(BigDecimal itemSubtotalKes) {

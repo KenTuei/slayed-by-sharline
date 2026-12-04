@@ -4,11 +4,18 @@ import { PlaceholderPage } from '../components/common/PlaceholderPage'
 import { DashboardLayout } from '../layouts/DashboardLayout'
 import { StorefrontLayout } from '../layouts/StorefrontLayout'
 import { AuthPage } from '../pages/AuthPage'
+import { AdminDashboardPage } from '../pages/AdminDashboardPage'
+import { AdminCustomersPage } from '../pages/AdminCustomersPage'
+import { AdminStaffPage } from '../pages/AdminStaffPage'
 import { CataloguePage } from '../pages/CataloguePage'
 import { CartPage } from '../pages/CartPage'
 import { CheckoutPage } from '../pages/CheckoutPage'
 import { CuratedCombinationsPage } from '../pages/CuratedCombinationsPage'
+import { CustomerDashboardPage } from '../pages/CustomerDashboardPage'
 import { CustomerOrdersPage } from '../pages/CustomerOrdersPage'
+import { AdminProductsPage } from '../pages/AdminProductsPage'
+import { OperationsOrdersPage } from '../pages/OperationsOrdersPage'
+import { OperationsDashboardPage } from '../pages/OperationsDashboardPage'
 import { HomePage } from '../pages/HomePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
@@ -37,14 +44,11 @@ export function AppRouter() {
                 basePath="/account"
                 links={[
                   { label: 'Orders', to: '/account/orders' },
-                  { label: 'Profile', to: '/account/profile' },
-                  { label: 'Addresses', to: '/account/addresses' },
-                  { label: 'Wishlist', to: '/account/wishlist' },
                 ]}
               />
             }
           >
-            <Route index element={<PlaceholderPage title="Account Overview" description="Customer account overview." />} />
+            <Route index element={<CustomerDashboardPage />} />
             <Route path="orders" element={<CustomerOrdersPage />} />
             <Route path="profile" element={<PlaceholderPage title="Profile" description="Customer profile settings." />} />
             <Route path="addresses" element={<PlaceholderPage title="Delivery Addresses" description="Customer delivery addresses." />} />
@@ -60,20 +64,20 @@ export function AppRouter() {
                 title="Admin"
                 basePath="/admin"
                 links={[
-                  { label: 'Products', to: '/admin/products' },
-                  { label: 'Inventory', to: '/admin/inventory' },
+                  { label: 'Products & Inventory', to: '/admin/products' },
                   { label: 'Orders', to: '/admin/orders' },
                   { label: 'Customers', to: '/admin/customers' },
-                  { label: 'Reports', to: '/admin/reports' },
+                  { label: 'Operations staff', to: '/admin/staff' },
                 ]}
               />
             }
           >
-            <Route index element={<PlaceholderPage title="Admin Overview" description="Business dashboard foundation." />} />
-            <Route path="products" element={<PlaceholderPage title="Products" description="Shoes and handbag product management." />} />
-            <Route path="inventory" element={<PlaceholderPage title="Inventory" description="Variant and stock management." />} />
-            <Route path="orders" element={<PlaceholderPage title="Orders" description="Administrative order management." />} />
-            <Route path="customers" element={<PlaceholderPage title="Customers" description="Customer account management." />} />
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="inventory" element={<Navigate to="/admin/products" replace />} />
+            <Route path="orders" element={<OperationsOrdersPage mode="admin" />} />
+            <Route path="customers" element={<AdminCustomersPage />} />
+            <Route path="staff" element={<AdminStaffPage />} />
             <Route path="reports" element={<PlaceholderPage title="Reports" description="Sales and business reporting." />} />
           </Route>
         </Route>
@@ -85,16 +89,12 @@ export function AppRouter() {
               <DashboardLayout
                 title="Operations"
                 basePath="/operations"
-                links={[
-                  { label: 'Incoming Orders', to: '/operations/orders' },
-                  { label: 'Dispatch', to: '/operations/dispatch' },
-                  { label: 'Returns', to: '/operations/returns' },
-                ]}
+                links={[{ label: 'Incoming Orders', to: '/operations/orders' }]}
               />
             }
           >
-            <Route index element={<PlaceholderPage title="Operations Overview" description="Daily fulfilment dashboard foundation." />} />
-            <Route path="orders" element={<PlaceholderPage title="Incoming Orders" description="Prepare and process customer orders." />} />
+            <Route index element={<OperationsDashboardPage />} />
+            <Route path="orders" element={<OperationsOrdersPage mode="operations" />} />
             <Route path="dispatch" element={<PlaceholderPage title="Dispatch" description="Ready-for-dispatch and delivery workflow." />} />
             <Route path="returns" element={<PlaceholderPage title="Returns & Exchanges" description="Operations returns and exchange handling." />} />
           </Route>

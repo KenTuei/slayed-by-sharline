@@ -85,6 +85,5 @@ public class CustomerCart {
 
 	public void removeItem(CustomerCartItem item) {
 		items.remove(item);
-		item.setCart(null);
 	}
 }

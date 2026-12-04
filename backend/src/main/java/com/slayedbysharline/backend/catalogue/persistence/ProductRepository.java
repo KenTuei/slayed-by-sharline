@@ -1,6 +1,7 @@
 package com.slayedbysharline.backend.catalogue.persistence;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +16,27 @@ import com.slayedbysharline.backend.catalogue.domain.Product;
 import com.slayedbysharline.backend.catalogue.domain.ProductStatus;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
+
+	long countByStatus(ProductStatus status);
+	boolean existsBySlug(String slug);
+	boolean existsBySlugAndIdNot(String slug, UUID id);
+
+	@EntityGraph(attributePaths = "category")
+	List<Product> findAllByOrderByUpdatedAtDesc();
+
+	@Query("""
+		select count(product)
+		from Product product
+		where product.status = :status
+			and product.category.active = true
+			and exists (
+				select variant.id
+				from ProductVariant variant
+				where variant.product = product
+					and variant.active = true
+			)
+		""")
+	long countPublicProducts(@Param("status") ProductStatus status);
 
 	@EntityGraph(attributePaths = "category")
 	@Query(

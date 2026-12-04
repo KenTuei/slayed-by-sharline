@@ -7,6 +7,14 @@ import {
 } from '../services/cart'
 import type { CustomerOrder } from '../services/cart'
 
+const orderStatusLabels: Record<CustomerOrder['status'], string> = {
+  PENDING_CONFIRMATION: 'Pending confirmation',
+  CONFIRMED: 'Confirmed',
+  PROCESSING: 'Being prepared',
+  READY_FOR_DISPATCH: 'Ready for dispatch',
+  CANCELLED: 'Cancelled',
+}
+
 function formatKes(amount: number) {
   return new Intl.NumberFormat('en-KE', {
     style: 'currency',
@@ -104,7 +112,7 @@ export function CustomerOrdersPage() {
           My orders
         </h1>
         <p className="mt-3 text-sm leading-6 text-mocha">
-          Orders and their current confirmation status are shown here.
+          Orders and their current fulfilment status are shown here.
         </p>
 
         {error && (
@@ -154,9 +162,7 @@ export function CustomerOrdersPage() {
                     </p>
                   </div>
                   <span className="border border-sand/70 px-3 py-1 text-xs font-semibold text-brown">
-                    {order.status === 'CANCELLED'
-                      ? 'Cancelled'
-                      : 'Pending confirmation'}
+                    {orderStatusLabels[order.status]}
                   </span>
                 </div>
 

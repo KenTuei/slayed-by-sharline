@@ -19,8 +19,8 @@ import com.slayedbysharline.backend.cart.persistence.CustomerCartRepository;
 import com.slayedbysharline.backend.catalogue.domain.ProductStatus;
 import com.slayedbysharline.backend.catalogue.domain.ProductVariant;
 import com.slayedbysharline.backend.catalogue.persistence.ProductVariantRepository;
-import com.slayedbysharline.backend.orders.api.OrderItemResponse;
 import com.slayedbysharline.backend.orders.api.OrderResponse;
+import com.slayedbysharline.backend.orders.api.OrderResponseMapper;
 import com.slayedbysharline.backend.orders.api.PlaceOrderRequest;
 import com.slayedbysharline.backend.orders.domain.CustomerOrder;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderItem;
@@ -113,21 +113,21 @@ public class CustomerOrderService {
 		order.setItemSubtotalKes(subtotal);
 		CustomerOrder savedOrder = orderRepository.saveAndFlush(order);
 		cart.getItems().clear();
-		return toResponse(savedOrder);
+		return OrderResponseMapper.toResponse(savedOrder);
 	}
 
 	@Transactional(readOnly = true)
 	public List<OrderResponse> listOrders(UUID customerId) {
 		return orderRepository.findAllByCustomer_IdOrderByCreatedAtDesc(customerId)
 			.stream()
-			.map(this::toResponse)
+			.map(OrderResponseMapper::toResponse)
 			.toList();
 	}
 
 	@Transactional(readOnly = true)
 	public OrderResponse getOrder(UUID customerId, String orderReference) {
 		return orderRepository.findByOrderReferenceAndCustomer_Id(orderReference, customerId)
-			.map(this::toResponse)
+			.map(OrderResponseMapper::toResponse)
 			.orElseThrow(() -> new ResponseStatusException(
 				HttpStatus.NOT_FOUND,
 				"Order not found"));
@@ -141,7 +141,7 @@ public class CustomerOrderService {
 				HttpStatus.NOT_FOUND,
 				"Order not found"));
 		if (order.getStatus() == CustomerOrderStatus.CANCELLED) {
-			return toResponse(order);
+			return OrderResponseMapper.toResponse(order);
 		}
 		if (order.getStatus() != CustomerOrderStatus.PENDING_CONFIRMATION) {
 			throw new ResponseStatusException(
@@ -162,7 +162,7 @@ public class CustomerOrderService {
 			variant.releaseReadyStock(item.getQuantity());
 		}
 		order.cancel();
-		return toResponse(order);
+		return OrderResponseMapper.toResponse(order);
 	}
 
 	private Map<UUID, ProductVariant> lockVariants(Collection<UUID> variantIds) {
@@ -173,30 +173,4 @@ public class CustomerOrderService {
 			.collect(Collectors.toMap(ProductVariant::getId, Function.identity()));
 	}
 
-	private OrderResponse toResponse(CustomerOrder order) {
-		return new OrderResponse(
-			order.getOrderReference(),
-			order.getStatus(),
-			order.getCreatedAt(),
-			order.getCustomerName(),
-			order.getCustomerEmail(),
-			order.getCustomerPhone(),
-			order.getStreetAddress(),
-			order.getAreaEstate(),
-			order.getBuildingOrLandmark(),
-			order.getItemSubtotalKes(),
-			order.getDeliveryFeeKes(),
-			order.getOrderTotalKes(),
-			order.getItems().stream()
-				.map(item -> new OrderItemResponse(
-					item.getProductName(),
-					item.getSku(),
-					item.getSizeLabel(),
-					item.getColorName(),
-					item.getFulfillmentType(),
-					item.getQuantity(),
-					item.getUnitPriceKes(),
-					item.getLineTotalKes()))
-				.toList());
-	}
 }

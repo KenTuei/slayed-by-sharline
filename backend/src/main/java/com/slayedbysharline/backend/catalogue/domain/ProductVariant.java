@@ -109,6 +109,23 @@ public class ProductVariant {
 		return active;
 	}
 
+	public void updateDetails(
+			String sku,
+			String sizeLabel,
+			String colorName,
+			BigDecimal priceKes,
+			int stockOnHand,
+			boolean preorderEnabled,
+			boolean active) {
+		this.sku = sku;
+		this.sizeLabel = sizeLabel;
+		this.colorName = colorName;
+		this.priceKes = priceKes;
+		this.stockOnHand = stockOnHand;
+		this.preorderEnabled = preorderEnabled;
+		this.active = active;
+	}
+
 	public void reserveReadyStock(int quantity) {
 		if (quantity < 0 || quantity > stockOnHand) {
 			throw new IllegalArgumentException("The requested quantity exceeds ready stock.");
