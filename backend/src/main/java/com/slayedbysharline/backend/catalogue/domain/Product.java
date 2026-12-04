@@ -62,6 +62,19 @@ public class Product {
 		this.status = status;
 	}
 
+	public void updateDetails(
+			ProductCategory category,
+			String slug,
+			String name,
+			String description,
+			ProductStatus status) {
+		this.category = category;
+		this.slug = slug;
+		this.name = name;
+		this.description = description;
+		this.status = status;
+	}
+
 	@PrePersist
 	void initializeGeneratedFields() {
 		Instant now = Instant.now();

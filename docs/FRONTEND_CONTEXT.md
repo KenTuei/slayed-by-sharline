@@ -211,12 +211,12 @@ Implemented:
 - The public registration form cannot select or submit roles; registration always creates a `CUSTOMER`.
 - The signed-in dashboard layouts provide a CSRF-protected sign-out action.
 
-Not implemented: forgot/reset password, customer profile editing, customer dashboard overview and other account management, admin dashboard functionality, and operations workflows. The initial customer order-history list is implemented in Phase 4; dashboards and fulfilment workflows remain Phase 5 work.
+Not implemented: forgot/reset password, customer profile editing, saved addresses and wishlist. The customer order-history list is implemented in Phase 4. Phase 5 adds a customer overview, admin catalogue and inventory management, an order-processing queue, customer directory, Operations staff account creation and roster, and live admin and operations overviews. Operations accounts receive only the `OPERATIONS` role; the admin supplies and securely shares an initial password. Password reset and staff-account disabling are not implemented.
 
 ## 7. Customer Dashboard
 
 Pages:
-- Dashboard overview.
+- Dashboard overview (authenticated account details, recent orders, order counts and links to the order history and catalogue).
 - My orders (Phase 4 order-history foundation).
 - Order details.
 - Order tracking.
@@ -226,7 +226,7 @@ Pages:
 - Wishlist.
 - Product reviews.
 
-Use a simple and intuitive customer layout.
+Use a simple and intuitive customer layout. The overview must show only real account/order data, provide loading/error/retry and empty states, and must not imply that pending orders are paid, confirmed or in delivery.
 
 ## 8. Super Admin Dashboard
 
@@ -245,9 +245,7 @@ Pages:
 - Reports.
 - Staff management.
 
-Dashboard overview should display meaningful business statistics.
-
-Do not fabricate real business data. Use clearly labelled development mock data until APIs are available.
+The admin overview is connected to an admin-only API and shows live active, draft and inactive product counts, available ready-stock units for active variants, and orders awaiting confirmation. Admin pages manage catalogue products and variants, review the customer directory, progress orders through confirmation, preparation and ready-for-dispatch, and create/list Operations accounts. Staff passwords are hashed and never returned in API responses. Sales, payment and delivery statistics are intentionally omitted until those workflows exist. Customer account changes, staff password reset/deactivation, and Personal Orders enquiry review are not implemented. Do not fabricate business data or use mock values in place of unavailable APIs.
 
 ## 9. Operations Dashboard
 
@@ -261,6 +259,8 @@ Pages:
 - Returns and exchanges.
 
 Provide efficient workflows for staff handling daily orders.
+
+The Operations overview shows live counts for orders awaiting confirmation, confirmed, in preparation and ready for dispatch. The order queue exposes customer and Nairobi delivery details and permits only sequential transitions through ready-for-dispatch. Dispatch, delivery, returns and payments remain unimplemented.
 
 ## 10. Frontend Architecture
 
@@ -342,9 +342,10 @@ Phase 4: Cart, checkout and order management
 - Delivery fee/final total remain pending until business pricing is agreed; payments remain Phase 6.
 
 Phase 5: Dashboards and operations
-- Customer dashboard.
-- Super Admin dashboard.
-- Operations dashboard.
+- Customer dashboard (account overview and Phase 4 order history).
+- Super Admin dashboard with live overview, product/variant and inventory management, order processing, customer directory, and Operations staff account creation/roster.
+- Operations dashboard with live fulfilment-stage counts and the order workflow through ready-for-dispatch.
+- Account profile/address editing, staff password reset/deactivation, Personal Orders enquiry review and email notification remain separate follow-up work.
 
 Phase 6: Payments, delivery and notifications
 - Backend integration for payment and delivery workflows.
