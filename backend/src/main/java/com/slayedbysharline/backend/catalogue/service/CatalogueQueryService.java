@@ -38,6 +38,7 @@ import com.slayedbysharline.backend.catalogue.persistence.ProductCategoryReposit
 import com.slayedbysharline.backend.catalogue.persistence.ProductImageRepository;
 import com.slayedbysharline.backend.catalogue.persistence.ProductRepository;
 import com.slayedbysharline.backend.catalogue.persistence.ProductVariantRepository;
+import com.slayedbysharline.backend.catalogue.storage.ImageStorageService;
 
 @Service
 public class CatalogueQueryService {
@@ -54,18 +55,21 @@ public class CatalogueQueryService {
 	private final ProductVariantRepository productVariantRepository;
 	private final ProductImageRepository productImageRepository;
 	private final CuratedCombinationRepository curatedCombinationRepository;
+	private final ImageStorageService imageStorage;
 
 	public CatalogueQueryService(
 			ProductCategoryRepository productCategoryRepository,
 			ProductRepository productRepository,
 			ProductVariantRepository productVariantRepository,
 			ProductImageRepository productImageRepository,
-			CuratedCombinationRepository curatedCombinationRepository) {
+			CuratedCombinationRepository curatedCombinationRepository,
+			ImageStorageService imageStorage) {
 		this.productCategoryRepository = productCategoryRepository;
 		this.productRepository = productRepository;
 		this.productVariantRepository = productVariantRepository;
 		this.productImageRepository = productImageRepository;
 		this.curatedCombinationRepository = curatedCombinationRepository;
+		this.imageStorage = imageStorage;
 	}
 
 	@Transactional(readOnly = true)
@@ -289,9 +293,10 @@ public class CatalogueQueryService {
 
 	private ProductImageResponse toImageResponse(ProductImage image) {
 		return new ProductImageResponse(
-			image.getImageLocation(),
+			imageStorage.getUrl(image.getImageLocation()),
 			image.getAltText(),
-			image.getDisplayOrder());
+			image.getDisplayOrder(),
+			image.getId());
 	}
 
 	private ProductVariantResponse toVariantResponse(ProductVariant variant) {

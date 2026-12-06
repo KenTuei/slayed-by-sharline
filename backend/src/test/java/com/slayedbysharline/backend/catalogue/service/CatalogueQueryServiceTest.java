@@ -31,7 +31,8 @@ class CatalogueQueryServiceTest {
 			productRepository,
 			mock(ProductVariantRepository.class),
 			mock(ProductImageRepository.class),
-			mock(CuratedCombinationRepository.class));
+			mock(CuratedCombinationRepository.class),
+			mock(com.slayedbysharline.backend.catalogue.storage.ImageStorageService.class));
 	}
 
 	@Test

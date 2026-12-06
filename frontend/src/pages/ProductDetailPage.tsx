@@ -188,7 +188,7 @@ function ProductDetails({ slug }: { slug: string }) {
 
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
           <div>
-            <div className="aspect-[4/5] overflow-hidden bg-beige">
+            <div className="relative aspect-[4/5] overflow-hidden bg-beige">
               {activeImage ? (
                 <img
                   src={activeImage.location}
@@ -199,6 +199,11 @@ function ProductDetails({ slug }: { slug: string }) {
                 <div className="grid h-full place-items-center text-sm text-mocha">
                   Product photography coming soon
                 </div>
+              )}
+              {activeImage?.altText.startsWith('Representative stock photo:') && (
+                <span className="absolute left-3 top-3 rounded-full bg-cream/95 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-wide text-brown">
+                  Illustrative photo
+                </span>
               )}
             </div>
             {images.length > 1 && (

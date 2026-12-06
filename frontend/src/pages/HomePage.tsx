@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { getProducts } from '../services/catalogue'
+import type { ProductSummaryResponse } from '../services/catalogue'
 
 const GlobalReachSection = lazy(() =>
   import('../components/homepage/GlobalReachSection').then((module) => ({
@@ -69,6 +71,126 @@ const categories = [
     position: 'center',
   },
 ]
+
+const featuredCategorySlugs = [
+  'womens-shoes',
+  'mens-shoes',
+  'sporty-footwear',
+  'handbags',
+]
+
+function formatKes(amount: number) {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+function FeaturedProductsSection() {
+  const [products, setProducts] = useState<ProductSummaryResponse[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.all(
+      featuredCategorySlugs.map((slug) =>
+        getProducts(slug, { sort: 'name-asc' }, controller.signal),
+      ),
+    )
+      .then((pages) => {
+        setProducts(pages.flatMap((page) => page.content.slice(0, 1)))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setProducts([])
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [])
+
+  if (!isLoading && products.length === 0) return null
+
+  return (
+    <section className="py-14 sm:py-20" aria-labelledby="featured-products-heading">
+      <PageContainer>
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-mocha">
+              The pieces to know
+            </p>
+            <h2
+              id="featured-products-heading"
+              className="font-display text-3xl tracking-tight text-brown sm:text-4xl"
+            >
+              Featured favourites
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-mocha">
+              A first look at the shoes and bags our edit is built around.
+            </p>
+          </div>
+          <Link
+            to="/shop"
+            className="text-sm font-semibold text-brown underline decoration-sand underline-offset-4 transition-colors hover:text-mocha"
+          >
+            Shop all products
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-6">
+          {isLoading
+            ? featuredCategorySlugs.map((slug) => (
+                <div key={slug} aria-hidden="true" className="animate-pulse">
+                  <div className="aspect-[4/5] bg-beige" />
+                  <div className="mt-4 h-3 w-1/3 bg-beige" />
+                  <div className="mt-3 h-5 w-4/5 bg-beige" />
+                  <div className="mt-3 h-4 w-1/2 bg-beige" />
+                </div>
+              ))
+            : products.map((product) => (
+                <Link
+                  key={product.id}
+                  to={`/products/${product.slug}`}
+                  className="group min-w-0 focus-visible:outline-offset-4"
+                >
+                  <div className="relative aspect-[4/5] overflow-hidden bg-beige">
+                    {product.primaryImage ? (
+                      <img
+                        src={product.primaryImage.location}
+                        alt={product.primaryImage.altText}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
+                        Product photography coming soon
+                      </div>
+                    )}
+                    {product.primaryImage?.altText.startsWith('Representative stock photo:') && (
+                      <span className="absolute left-3 top-3 rounded-full bg-cream/95 px-3 py-1.5 text-[0.6rem] font-semibold uppercase tracking-wide text-brown">
+                        Illustrative photo
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-4 text-xs font-medium uppercase tracking-[0.14em] text-mocha">
+                    {product.category.name}
+                  </p>
+                  <h3 className="mt-1 font-display text-lg leading-snug text-brown sm:text-xl">
+                    {product.name}
+                  </h3>
+                  <p className="mt-2 text-sm font-semibold text-brown">
+                    From {formatKes(product.priceFromKes)}
+                  </p>
+                </Link>
+              ))}
+        </div>
+      </PageContainer>
+    </section>
+  )
+}
 
 function DeferredGlobalReachSection() {
   const sectionPlaceholder = useRef<HTMLDivElement>(null)
@@ -393,6 +515,8 @@ export function HomePage() {
         </PageContainer>
       </section>
 
+      <FeaturedProductsSection />
+
       <section
         className="overflow-hidden bg-[#e9ddcc] py-14 sm:py-20"
         aria-labelledby="pairing-heading"
@@ -476,10 +600,6 @@ export function HomePage() {
               </p>
             </div>
           </div>
-          <p className="mt-5 text-center text-xs leading-5 text-mocha/80">
-            Design preview: product photography is illustrative and will be
-            replaced with approved Slayed By Sharline product images.
-          </p>
         </PageContainer>
       </section>
 

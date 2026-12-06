@@ -47,13 +47,20 @@ function ProductCard({ product }: { product: ProductSummaryResponse }) {
       >
         <div className="relative aspect-[4/5] overflow-hidden bg-beige">
           {product.primaryImage ? (
-            <img
-              src={product.primaryImage.location}
-              alt={product.primaryImage.altText}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-            />
+            <>
+              <img
+                src={product.primaryImage.location}
+                alt={product.primaryImage.altText}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              {product.primaryImage.altText.startsWith('Representative stock photo:') && (
+                <span className="absolute left-3 top-3 rounded-full bg-cream/95 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-wide text-brown">
+                  Illustrative photo
+                </span>
+              )}
+            </>
           ) : (
             <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
               Product image coming soon

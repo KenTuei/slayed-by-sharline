@@ -17,6 +17,7 @@ import { CuratedCombinationsPage } from '../pages/CuratedCombinationsPage'
 import { CustomerDashboardPage } from '../pages/CustomerDashboardPage'
 import { CustomerOrdersPage } from '../pages/CustomerOrdersPage'
 import { AdminProductsPage } from '../pages/AdminProductsPage'
+import { AdminProductImagesPage } from '../pages/AdminProductImagesPage'
 import { OperationsOrdersPage } from '../pages/OperationsOrdersPage'
 import { OperationsDashboardPage } from '../pages/OperationsDashboardPage'
 import { HomePage } from '../pages/HomePage'
@@ -70,6 +71,7 @@ export function AppRouter() {
                 basePath="/admin"
                 links={[
                   { label: 'Products & Inventory', to: '/admin/products' },
+                  { label: 'Product Images', to: '/admin/products/images' },
                   { label: 'Orders', to: '/admin/orders' },
                   { label: 'Customers', to: '/admin/customers' },
                   { label: 'Operations staff', to: '/admin/staff' },
@@ -82,6 +84,7 @@ export function AppRouter() {
           >
             <Route index element={<AdminDashboardPage />} />
             <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/images" element={<AdminProductImagesPage />} />
             <Route path="inventory" element={<Navigate to="/admin/products" replace />} />
             <Route path="orders" element={<OperationsOrdersPage mode="admin" />} />
             <Route path="customers" element={<AdminCustomersPage />} />
