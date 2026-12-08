@@ -68,4 +68,12 @@ public class ProductImage {
 	public int getDisplayOrder() {
 		return displayOrder;
 	}
+
+	public void setDisplayOrder(int displayOrder) {
+		this.displayOrder = displayOrder;
+	}
+
+	public void setId(UUID id) {
+		this.id = id;
+	}
 }

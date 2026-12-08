@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState, type FormEvent } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
 import {
@@ -806,8 +807,15 @@ export function AdminProductsPage() {
         </div>
 
         <p className="mt-8 border-l-2 border-mocha/50 pl-4 text-sm leading-6 text-mocha">
-          Product image management is not included in this increment. Products
-          without approved images continue to use the storefront fallback.
+          Manage product photographs{' '}
+          <Link
+            to="/admin/products/images"
+            className="font-semibold underline hover:text-brown"
+          >
+            in Product Images
+          </Link>
+          . Products without approved images continue to use the storefront
+          fallback.
         </p>
       </PageContainer>
     </section>

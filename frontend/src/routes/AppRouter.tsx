@@ -17,12 +17,14 @@ import { CuratedCombinationsPage } from '../pages/CuratedCombinationsPage'
 import { CustomerDashboardPage } from '../pages/CustomerDashboardPage'
 import { CustomerOrdersPage } from '../pages/CustomerOrdersPage'
 import { AdminProductsPage } from '../pages/AdminProductsPage'
+import { AdminProductImagesPage } from '../pages/AdminProductImagesPage'
 import { OperationsOrdersPage } from '../pages/OperationsOrdersPage'
 import { OperationsDashboardPage } from '../pages/OperationsDashboardPage'
 import { HomePage } from '../pages/HomePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
 import { ProductDetailPage } from '../pages/ProductDetailPage'
+import { ContactPage } from '../pages/ContactPage'
 
 function StorefrontPlaceholder({
   title,
@@ -66,10 +68,12 @@ export function AppRouter() {
             path="/admin"
             element={
               <DashboardLayout
-                title="Admin"
+                title="Admin dashboard"
                 basePath="/admin"
+                theme="admin"
                 links={[
                   { label: 'Products & Inventory', to: '/admin/products' },
+                  { label: 'Product Images', to: '/admin/products/images' },
                   { label: 'Orders', to: '/admin/orders' },
                   { label: 'Customers', to: '/admin/customers' },
                   { label: 'Operations staff', to: '/admin/staff' },
@@ -82,6 +86,7 @@ export function AppRouter() {
           >
             <Route index element={<AdminDashboardPage />} />
             <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/images" element={<AdminProductImagesPage />} />
             <Route path="inventory" element={<Navigate to="/admin/products" replace />} />
             <Route path="orders" element={<OperationsOrdersPage mode="admin" />} />
             <Route path="customers" element={<AdminCustomersPage />} />
@@ -133,7 +138,7 @@ export function AppRouter() {
           </Route>
           <Route path="delivery" element={<StorefrontPlaceholder title="Delivery" description="Nairobi delivery information." />} />
           <Route path="returns" element={<StorefrontPlaceholder title="Returns & Exchanges" description="Returns and exchange policy information." />} />
-          <Route path="contact" element={<StorefrontPlaceholder title="Contact" description="Customer support and contact information." />} />
+          <Route path="contact" element={<ContactPage />} />
           <Route path="policies" element={<StorefrontPlaceholder title="Policies" description="Important store policies." />} />
           <Route path="login" element={<AuthPage mode="login" />} />
           <Route path="register" element={<AuthPage mode="register" />} />

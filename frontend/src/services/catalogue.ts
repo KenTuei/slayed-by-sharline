@@ -6,6 +6,7 @@ export interface CategoryResponse {
 }
 
 export interface ProductImageResponse {
+  id: string
   location: string
   altText: string
   displayOrder: number

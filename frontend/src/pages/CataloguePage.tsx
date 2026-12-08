@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { GlareCard } from '../components/ui/GlareCard'
 import {
   CatalogueApiError,
   getCategories,
@@ -41,19 +42,27 @@ function ProductCard({ product }: { product: ProductSummaryResponse }) {
 
   return (
     <article className="min-w-0">
+      <GlareCard className="min-w-0">
       <Link
         to={`/products/${product.slug}`}
         className="group block focus-visible:outline-offset-4"
       >
         <div className="relative aspect-[4/5] overflow-hidden bg-beige">
           {product.primaryImage ? (
-            <img
-              src={product.primaryImage.location}
-              alt={product.primaryImage.altText}
-              loading="lazy"
-              decoding="async"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-            />
+            <>
+              <img
+                src={product.primaryImage.location}
+                alt={product.primaryImage.altText}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+              {product.primaryImage.altText.startsWith('Representative stock photo:') && (
+                <span className="absolute left-3 top-3 rounded-full bg-cream/95 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-wide text-brown">
+                  Illustrative photo
+                </span>
+              )}
+            </>
           ) : (
             <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
               Product image coming soon
@@ -72,6 +81,7 @@ function ProductCard({ product }: { product: ProductSummaryResponse }) {
           </p>
         </div>
       </Link>
+      </GlareCard>
       <p className="mt-2 text-xs leading-5 text-mocha">
         {availability.length > 0
           ? availability.join(' · ')

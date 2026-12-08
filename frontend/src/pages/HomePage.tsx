@@ -1,6 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'motion/react'
 import { PageContainer } from '../components/common/PageContainer'
+import { AppleCardsCarousel } from '../components/ui/AppleCardsCarousel'
+import { GlareCard } from '../components/ui/GlareCard'
+import { HeroParallax } from '../components/ui/HeroParallax'
+import { StickyScrollReveal } from '../components/ui/StickyScrollReveal'
+import { getProducts } from '../services/catalogue'
+import type { ProductSummaryResponse } from '../services/catalogue'
 
 const GlobalReachSection = lazy(() =>
   import('../components/homepage/GlobalReachSection').then((module) => ({
@@ -31,7 +38,16 @@ const heroSlides = [
   },
 ]
 
-const categories = [
+const categories: Array<{
+  title: string
+  description: string
+  to: string
+  image: string
+  imageAlt: string
+  secondaryImage?: string
+  secondaryImageAlt?: string
+  position: string
+}> = [
   {
     title: "Women's Shoes",
     description: 'Polished favourites for every kind of day.',
@@ -52,7 +68,7 @@ const categories = [
   },
   {
     title: 'Sporty Footwear',
-    description: 'Everyday movement, made for everyone.',
+    description: 'Comfort for active days.',
     to: '/shop/sporty-footwear',
     image:
       'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=1000&q=85',
@@ -68,7 +84,163 @@ const categories = [
     imageAlt: 'Brown leather handbag displayed on a table',
     position: 'center',
   },
+  {
+    title: 'Combos',
+    description: 'Curated shoe-and-handbag pairings.',
+    to: '/combos',
+    image:
+      'https://images.unsplash.com/photo-1678784973559-43fb10550343?auto=format&fit=crop&w=900&q=85',
+    imageAlt: 'Gold loafers arranged as a footwear still life',
+    secondaryImage:
+      'https://images.unsplash.com/photo-1711548244653-72219aa9ac27?auto=format&fit=crop&w=900&q=85',
+    secondaryImageAlt: 'Brown handbag arranged as a product still life',
+    position: 'center',
+  },
+  {
+    title: 'New Arrivals',
+    description: 'Explore the latest pieces in the collection.',
+    to: '/new-arrivals',
+    image:
+      'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=1000&q=85',
+    imageAlt: 'White and orange athletic shoes displayed as a product still life',
+    position: 'center',
+  },
 ]
+
+const featuredCategorySlugs = [
+  'womens-shoes',
+  'mens-shoes',
+  'sporty-footwear',
+  'handbags',
+]
+
+function formatKes(amount: number) {
+  return new Intl.NumberFormat('en-KE', {
+    style: 'currency',
+    currency: 'KES',
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+function FeaturedProductsSection() {
+  const [products, setProducts] = useState<ProductSummaryResponse[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    Promise.allSettled(
+      featuredCategorySlugs.map((slug) =>
+        getProducts(slug, { sort: 'newest' }, controller.signal),
+      ),
+    )
+      .then((results) => {
+        if (controller.signal.aborted) return
+        const fulfilled = results.filter(
+          (result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof getProducts>>> =>
+            result.status === 'fulfilled',
+        )
+        const failedCount = results.length - fulfilled.length
+        setProducts(fulfilled.flatMap(({ value }) => value.content.slice(0, 1)))
+        setLoadError(
+          failedCount > 0
+            ? fulfilled.length > 0
+              ? 'Some featured collections could not be loaded.'
+              : 'Featured products could not be loaded.'
+            : '',
+        )
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [retryCount])
+
+  return (
+    <section className="bg-beige/25 py-14 sm:py-20" aria-labelledby="featured-products-heading">
+      <PageContainer>
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-mocha">
+              The pieces to know
+            </p>
+            <h2
+              id="featured-products-heading"
+              className="font-display text-3xl tracking-tight text-brown sm:text-4xl"
+            >
+              Latest from the collection
+            </h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-mocha">
+              A recent look at shoes and handbags across the collection.
+            </p>
+          </div>
+          <Link
+            to="/shop"
+            className="text-sm font-semibold text-brown underline decoration-sand underline-offset-4 transition-colors hover:text-mocha"
+          >
+            Shop all products
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-6">
+          {isLoading
+            ? featuredCategorySlugs.map((slug) => (
+                <div key={slug} aria-hidden="true" className="animate-pulse">
+                  <div className="aspect-[4/5] bg-beige" />
+                  <div className="mt-4 h-3 w-1/3 bg-beige" />
+                  <div className="mt-3 h-5 w-4/5 bg-beige" />
+                  <div className="mt-3 h-4 w-1/2 bg-beige" />
+                </div>
+              ))
+            : products.map((product) => (
+                <GlareCard key={product.id} className="min-w-0">
+                  <Link to={`/products/${product.slug}`} className="group block focus-visible:outline-offset-4">
+                  <div className="relative aspect-[4/5] overflow-hidden bg-beige">
+                    {product.primaryImage && !product.primaryImage.altText.startsWith('Representative stock photo:') ? (
+                      <img
+                        src={product.primaryImage.location}
+                        alt={product.primaryImage.altText}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
+                        Product photography coming soon
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-4 text-xs font-medium uppercase tracking-[0.14em] text-mocha">
+                    {product.category.name}
+                  </p>
+                  <h3 className="mt-1 font-display text-lg leading-snug text-brown sm:text-xl">
+                    {product.name}
+                  </h3>
+                  <p className="mt-2 text-sm font-semibold text-brown">
+                    From {formatKes(product.priceFromKes)}
+                  </p>
+                  </Link>
+                </GlareCard>
+              ))}
+        </div>
+        {loadError && (
+          <div role="status" className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-sand/40 pt-4 text-sm text-mocha">
+            <span>{loadError}</span>
+            <button type="button" onClick={() => { setIsLoading(true); setRetryCount((count) => count + 1) }} className="font-semibold text-brown underline decoration-sand underline-offset-4">Retry featured products</button>
+          </div>
+        )}
+        {!isLoading && products.length === 0 && !loadError && (
+          <div className="mt-8 border-t border-sand/40 pt-6 text-sm text-mocha">
+            <p>There are no products to show here right now.</p>
+            <Link to="/shop" className="mt-3 inline-flex font-semibold text-brown underline decoration-sand underline-offset-4">Browse all products</Link>
+          </div>
+        )}
+      </PageContainer>
+    </section>
+  )
+}
 
 function DeferredGlobalReachSection() {
   const sectionPlaceholder = useRef<HTMLDivElement>(null)
@@ -106,9 +278,15 @@ function DeferredGlobalReachSection() {
         <Suspense
           fallback={
             <div
-              aria-hidden="true"
-              className="min-h-[40rem] bg-beige/55 md:min-h-[50rem]"
-            />
+              role="img"
+              aria-label="Loading the Nairobi globe"
+              className="grid min-h-[40rem] place-items-center overflow-hidden bg-beige/55 md:min-h-[50rem]"
+            >
+              <span
+                aria-hidden="true"
+                className="block aspect-square w-[min(72vw,28rem)] rounded-full border border-mocha/20 bg-[radial-gradient(circle_at_36%_30%,#f7f2e9_0%,#c6ad91_58%,#806750_100%)] shadow-[inset_-1.5rem_-1rem_2rem_rgba(73,55,43,0.18),0_1rem_3rem_rgba(73,55,43,0.14)]"
+              />
+            </div>
           }
         >
           <GlobalReachSection />
@@ -175,7 +353,19 @@ export function HomePage() {
 
   return (
     <>
-      <section
+      <HeroParallax
+        background={heroSlides.map((slide, index) => (
+          <img
+            key={slide.image}
+            src={slide.image}
+            alt={index === activeHeroSlide ? slide.imageAlt : ''}
+            aria-hidden={index !== activeHeroSlide}
+            fetchPriority={index === 0 ? 'high' : undefined}
+            loading={index === 0 ? 'eager' : 'lazy'}
+            decoding="async"
+            className={`absolute inset-0 h-full w-full object-cover object-[58%_center] transition-opacity duration-1000 ${index === activeHeroSlide ? 'opacity-100' : 'opacity-0'}`}
+          />
+        ))}
         aria-label="Featured campaign"
         aria-roledescription="carousel"
         className="relative isolate min-h-[40rem] overflow-hidden bg-[#d7c2a8] md:min-h-[min(48rem,calc(100svh-2.25rem))]"
@@ -191,20 +381,6 @@ export function HomePage() {
           }
         }}
       >
-        {heroSlides.map((slide, index) => (
-          <img
-            key={slide.image}
-            src={slide.image}
-            alt={index === activeHeroSlide ? slide.imageAlt : ''}
-            aria-hidden={index !== activeHeroSlide}
-            fetchPriority={index === 0 ? 'high' : undefined}
-            loading={index === 0 ? 'eager' : 'lazy'}
-            decoding="async"
-            className={`absolute inset-0 h-full w-full object-cover object-[58%_center] transition-opacity duration-1000 ${
-              index === activeHeroSlide ? 'opacity-100' : 'opacity-0'
-            }`}
-          />
-        ))}
         <div className="absolute inset-0 bg-gradient-to-r from-[#f7f2e9]/95 via-[#f7f2e9]/75 to-[#f7f2e9]/5 md:from-[#f7f2e9]/95 md:via-[#f7f2e9]/65 md:to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-brown/20 via-transparent to-transparent md:hidden" />
 
@@ -292,7 +468,7 @@ export function HomePage() {
         </div>
 
         <PageContainer className="relative flex min-h-[40rem] items-end pb-14 pt-32 md:min-h-[min(48rem,calc(100svh-2.25rem))] md:items-center md:pb-16 md:pt-28">
-          <div className="home-hero-copy max-w-2xl">
+          <motion.div className="home-hero-copy max-w-2xl">
             <p className="mb-5 text-xs font-semibold uppercase tracking-[0.3em] text-mocha">
               Slayed By Sharline · Nairobi
             </p>
@@ -308,14 +484,21 @@ export function HomePage() {
               Discover shoes and handbags chosen to bring your everyday looks
               together.
             </p>
-            <Link
-              to="/shop"
-              className="mt-8 inline-flex min-h-12 items-center gap-3 rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream transition-colors hover:bg-mocha"
-            >
-              Explore the Collection
-              <span aria-hidden="true">→</span>
-            </Link>
-          </div>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link
+                to="/shop"
+                className="inline-flex min-h-12 items-center gap-3 rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream transition-colors hover:bg-mocha"
+              >
+                Shop now <span aria-hidden="true">→</span>
+              </Link>
+              <a
+                href="#shop-collections"
+                className="inline-flex min-h-12 items-center rounded-full border border-brown/50 px-6 py-3 text-sm font-semibold text-brown transition-colors hover:bg-cream/70"
+              >
+                Explore collections
+              </a>
+            </div>
+          </motion.div>
 
         </PageContainer>
         <Link
@@ -334,9 +517,9 @@ export function HomePage() {
             Shoes, considered.
           </span>
         </Link>
-      </section>
+      </HeroParallax>
 
-      <section className="py-14 sm:py-20" aria-labelledby="category-heading">
+      <section id="shop-collections" className="py-14 sm:py-20" aria-labelledby="category-heading">
         <PageContainer>
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4 sm:mb-9">
             <div>
@@ -358,25 +541,34 @@ export function HomePage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-            {categories.map((category, index) => (
-              <Link
+          <StickyScrollReveal>
+            <AppleCardsCarousel label="Shop categories">
+              {categories.map((category, index) => (
+              <GlareCard
                 key={category.to}
-                to={category.to}
-                className={`group relative isolate min-h-64 overflow-hidden bg-beige sm:min-h-80 ${
-                  index === 0 || index === 3 ? 'rounded-tl-[3rem] rounded-br-[3rem]' : 'rounded-tr-[3rem] rounded-bl-[3rem]'
+                className={`group relative isolate min-h-72 bg-beige sm:min-h-96 ${
+                  index % 2 === 0 ? 'rounded-tl-[3rem] rounded-br-[3rem]' : 'rounded-tr-[3rem] rounded-bl-[3rem]'
                 }`}
               >
-                <img
-                  src={category.image}
-                  alt={category.imageAlt}
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  style={{ objectPosition: category.position }}
-                />
+                <Link to={category.to} className="absolute inset-0 isolate overflow-hidden focus-visible:outline-offset-4">
+                {category.secondaryImage ? (
+                  <div className="absolute inset-0 grid grid-cols-2">
+                    <img src={category.image} alt={category.imageAlt} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+                    <img src={category.secondaryImage} alt={category.secondaryImageAlt ?? ''} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
+                  </div>
+                ) : (
+                  <img
+                    src={category.image}
+                    alt={category.imageAlt}
+                    loading="lazy"
+                    decoding="async"
+                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    style={{ objectPosition: category.position }}
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
+                  <span className="mb-2 block text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-white/80">0{index + 1} · The edit</span>
                   <h3 className="font-display text-2xl leading-tight sm:text-3xl">
                     {category.title}
                   </h3>
@@ -387,18 +579,22 @@ export function HomePage() {
                     Shop now <span aria-hidden="true">→</span>
                   </span>
                 </div>
-              </Link>
+                </Link>
+              </GlareCard>
             ))}
-          </div>
+            </AppleCardsCarousel>
+          </StickyScrollReveal>
         </PageContainer>
       </section>
 
+      <StickyScrollReveal><FeaturedProductsSection /></StickyScrollReveal>
+
       <section
-        className="overflow-hidden bg-[#e9ddcc] py-14 sm:py-20"
+        className="overflow-hidden bg-[#e9ddcc] py-10 sm:py-14"
         aria-labelledby="pairing-heading"
       >
-        <PageContainer className="grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-          <div className="max-w-xl">
+        <PageContainer className="grid items-center gap-7 lg:grid-cols-[0.85fr_1.15fr] lg:gap-12">
+          <StickyScrollReveal className="max-w-xl">
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.25em] text-mocha">
               The signature edit
             </p>
@@ -422,10 +618,10 @@ export function HomePage() {
               Discover curated combinations
               <span aria-hidden="true">→</span>
             </Link>
-          </div>
+          </StickyScrollReveal>
 
           <div className="grid grid-cols-2 gap-3 sm:gap-5">
-            <div             className="group relative mt-8 aspect-[4/5] overflow-hidden rounded-tl-[4rem] rounded-br-[4rem] bg-cream sm:mt-12">
+            <div className="group relative aspect-[4/3] overflow-hidden rounded-tl-3xl rounded-br-3xl bg-cream">
               <img
                 src="https://images.unsplash.com/photo-1678784973559-43fb10550343?auto=format&fit=crop&w=900&q=85"
                 alt="Pair of gold loafers styled as a product still life"
@@ -433,11 +629,11 @@ export function HomePage() {
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
-              <span className="absolute bottom-4 left-4 rounded-full bg-cream/90 px-3 py-1.5 text-xs font-medium text-brown">
-                Shoes
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-brown/75 to-transparent px-3 pb-3 pt-10 font-display text-sm leading-tight text-white sm:px-5 sm:pb-5 sm:pt-14 sm:text-xl">
+                Considered footwear
               </span>
             </div>
-            <div className="group relative aspect-[4/5] overflow-hidden rounded-tr-[4rem] rounded-bl-[4rem] bg-cream">
+            <div className="group relative aspect-[4/3] overflow-hidden rounded-tr-3xl rounded-bl-3xl bg-cream">
               <img
                 src="https://images.unsplash.com/photo-1711548244653-72219aa9ac27?auto=format&fit=crop&w=900&q=85"
                 alt="Brown leather handbag displayed as a product still life"
@@ -445,8 +641,8 @@ export function HomePage() {
                 decoding="async"
                 className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
-              <span className="absolute bottom-4 left-4 rounded-full bg-cream/90 px-3 py-1.5 text-xs font-medium text-brown">
-                Handbags
+              <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-brown/75 to-transparent px-3 pb-3 pt-10 font-display text-sm leading-tight text-white sm:px-5 sm:pb-5 sm:pt-14 sm:text-xl">
+                The finishing touch
               </span>
             </div>
           </div>
@@ -476,10 +672,6 @@ export function HomePage() {
               </p>
             </div>
           </div>
-          <p className="mt-5 text-center text-xs leading-5 text-mocha/80">
-            Design preview: product photography is illustrative and will be
-            replaced with approved Slayed By Sharline product images.
-          </p>
         </PageContainer>
       </section>
 

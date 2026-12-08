@@ -477,6 +477,7 @@ Frontend:
 - The sporty-footwear route uses `/shop/sporty-footwear`; the previous `/shop/sporty-unisex` URL redirects to it.
 - Shop and category pages support URL-backed search, sorting, pagination, and category, size, colour, price and availability filters.
 - Product-detail pages show API-provided product information, image galleries, and variant availability. Curated combinations have a dedicated API-backed page.
+- Admins can manage up to five product photographs per product from `/admin/products/images`; uploads are validated, stored locally for development or in Cloudinary/persistent storage for production, and returned through the existing catalogue APIs.
 - The catalogue database currently contains categories but no approved real products, so product and combination pages show their empty states unless data is added.
 
 Backend:

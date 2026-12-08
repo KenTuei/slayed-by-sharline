@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useCart } from '../../hooks/useCart'
 import { useAuth } from '../../hooks/useAuth'
+import { AnimatedTooltip } from '../ui/AnimatedTooltip'
 
 const navigation = [
   { label: "Women's Shoes", to: '/shop/womens-shoes' },
@@ -66,10 +68,26 @@ interface StorefrontHeaderProps {
 
 export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileNavRef = useRef<HTMLElement>(null)
+  const reduceMotion = useReducedMotion()
   const { user } = useAuth()
   const { itemCount } = useCart()
   const accountPath = user ? '/account' : '/login'
   const accountLabel = user ? 'My account' : 'Sign in'
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const firstLink = mobileNavRef.current?.querySelector<HTMLAnchorElement>('a[href]')
+    firstLink?.focus()
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButtonRef.current?.focus()
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [menuOpen])
 
   return (
     <header
@@ -103,7 +121,7 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
           </span>
         </NavLink>
 
-        <nav className="hidden items-center gap-4 xl:gap-5 lg:flex" aria-label="Primary navigation">
+        <nav className="hidden items-center gap-4 lg:gap-5 xl:flex" aria-label="Primary navigation">
           {navigation.map((item) => (
             <NavLink
               key={item.to}
@@ -132,14 +150,15 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
         </nav>
 
         <div className="flex items-center gap-3">
-          <NavLink
-            to="/search"
-            aria-label="Search"
-            title="Search"
-            className="hidden items-center text-brown/75 transition-colors hover:text-mocha sm:flex"
-          >
-            <SearchIcon />
-          </NavLink>
+          <AnimatedTooltip label="Search the collection">
+            <NavLink
+              to="/search"
+              aria-label="Search"
+              className="hidden items-center text-brown/75 transition-colors hover:text-mocha sm:flex"
+            >
+              <SearchIcon />
+            </NavLink>
+          </AnimatedTooltip>
           <NavLink
             to={accountPath}
             aria-label={accountLabel}
@@ -167,23 +186,28 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
           </NavLink>
           <button
             type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-soft border border-brown lg:hidden"
+            ref={menuButtonRef}
+            className="grid size-10 place-items-center rounded-full border border-brown xl:hidden"
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <span aria-hidden="true" className="text-xs font-medium">
-              {menuOpen ? 'Close' : 'Menu'}
-            </span>
+            <span aria-hidden="true" className="text-xs font-medium">{menuOpen ? '×' : 'Menu'}</span>
           </button>
         </div>
       </div>
 
+      <AnimatePresence initial={false}>
       {menuOpen && (
-        <nav
+        <motion.nav
+          ref={mobileNavRef}
           id="mobile-navigation"
-          className="border-t border-beige bg-cream px-[var(--spacing-page-x)] py-5 lg:hidden"
+          initial={{ opacity: 0, y: reduceMotion ? 0 : -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: reduceMotion ? 0 : -6 }}
+          transition={{ duration: reduceMotion ? 0 : 0.18 }}
+          className="absolute inset-x-0 top-full max-h-[calc(100svh-5rem)] overflow-y-auto border-t border-beige bg-cream px-[var(--spacing-page-x)] py-5 shadow-soft xl:hidden"
           aria-label="Mobile navigation"
         >
           <div className="grid gap-1">
@@ -191,7 +215,7 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
               <NavLink
                 key={item.to}
                 to={item.to}
-                className="border-b border-beige py-3 text-sm font-medium text-brown"
+                className={({ isActive }) => `border-b border-beige py-3 text-sm font-medium ${isActive ? 'text-brown underline decoration-sand underline-offset-4' : 'text-brown/75'}`}
                 onClick={() => setMenuOpen(false)}
               >
                 {item.label}
@@ -200,7 +224,7 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
             <div className="mt-2 border-t border-beige pt-2">
               <NavLink
                 to="/personal-orders"
-                className="block py-3 text-sm font-semibold text-brown"
+                className={({ isActive }) => `block py-3 text-sm font-semibold ${isActive ? 'text-brown underline decoration-sand underline-offset-4' : 'text-brown/75'}`}
                 onClick={() => setMenuOpen(false)}
               >
                 Personal Orders
@@ -209,22 +233,23 @@ export function StorefrontHeader({ overlay = false }: StorefrontHeaderProps) {
             <div className="mt-2 grid grid-cols-2 gap-3 border-t border-beige pt-4">
               <NavLink
                 to="/search"
-                className="py-2 text-sm font-medium text-brown"
+                className={({ isActive }) => `py-2 text-sm font-medium ${isActive ? 'text-brown underline decoration-sand underline-offset-4' : 'text-brown/75'}`}
                 onClick={() => setMenuOpen(false)}
               >
                 Search
               </NavLink>
               <NavLink
                 to={accountPath}
-                className="py-2 text-sm font-medium text-brown"
+                className="py-2 text-sm font-medium text-brown/75"
                 onClick={() => setMenuOpen(false)}
               >
                 {accountLabel}
               </NavLink>
             </div>
           </div>
-        </nav>
+        </motion.nav>
       )}
+      </AnimatePresence>
     </header>
   )
 }

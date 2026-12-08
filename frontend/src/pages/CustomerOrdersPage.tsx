@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { AnimatedModal } from '../components/ui/AnimatedModal'
+import { OrderTimeline } from '../components/ui/OrderTimeline'
+import { StatefulButton } from '../components/ui/StatefulButton'
 import {
   cancelCustomerOrder,
   getCustomerOrders,
@@ -38,6 +41,7 @@ export function CustomerOrdersPage() {
   const [error, setError] = useState('')
   const [cancelPrompt, setCancelPrompt] = useState<string | null>(null)
   const [busyReference, setBusyReference] = useState<string | null>(null)
+  const closeCancelPrompt = useCallback(() => setCancelPrompt(null), [])
 
   const loadOrders = useCallback(async () => {
     try {
@@ -168,6 +172,8 @@ export function CustomerOrdersPage() {
                   </span>
                 </div>
 
+                <OrderTimeline status={order.status} />
+
                 <ul className="divide-y divide-sand/30">
                   {order.items.map((item, index) => (
                     <li
@@ -202,40 +208,39 @@ export function CustomerOrdersPage() {
                     </p>
                   </div>
                   {order.status === 'PENDING_CONFIRMATION' && (
-                    cancelPrompt === order.orderReference ? (
-                      <div className="flex items-center gap-3 text-sm">
-                        <span>Cancel this order?</span>
-                        <button
-                          type="button"
-                          disabled={busyReference === order.orderReference}
-                          onClick={() => void cancelOrder(order.orderReference)}
-                          className="font-semibold text-error underline disabled:opacity-50"
-                        >
-                          {busyReference === order.orderReference ? 'Cancelling…' : 'Confirm'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCancelPrompt(null)}
-                          className="text-mocha underline"
-                        >
-                          Keep order
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setCancelPrompt(order.orderReference)}
-                        className="text-sm font-semibold text-error underline decoration-error/40 underline-offset-4"
-                      >
-                        Cancel order
-                      </button>
-                    )
+                    <button
+                      type="button"
+                      onClick={() => setCancelPrompt(order.orderReference)}
+                      className="text-sm font-semibold text-error underline decoration-error/40 underline-offset-4"
+                    >
+                      Cancel order
+                    </button>
                   )}
                 </div>
               </article>
             ))}
           </div>
         )}
+        <AnimatedModal
+          open={cancelPrompt !== null}
+          title="Cancel this order?"
+          onClose={closeCancelPrompt}
+        >
+          <p className="text-sm leading-6 text-mocha">You can cancel while the order is awaiting confirmation.</p>
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button type="button" onClick={() => setCancelPrompt(null)} className="min-h-11 rounded-full border border-sand px-5 text-sm font-semibold text-brown">Keep order</button>
+            <StatefulButton
+              type="button"
+              loading={busyReference === cancelPrompt}
+              loadingLabel="Cancelling…"
+              disabled={!cancelPrompt}
+              onClick={() => cancelPrompt && void cancelOrder(cancelPrompt)}
+              className="min-h-11 rounded-full bg-error px-5 text-sm font-semibold text-white"
+            >
+              Confirm cancellation
+            </StatefulButton>
+          </div>
+        </AnimatedModal>
       </PageContainer>
     </section>
   )

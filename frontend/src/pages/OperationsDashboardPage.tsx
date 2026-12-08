@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
+import { BentoGrid } from '../components/ui/BentoGrid'
 import { getOperationsOverview } from '../services/operations'
 import type { OperationsOverview } from '../services/operations'
 
@@ -125,7 +126,7 @@ export function OperationsDashboardPage() {
             Loading fulfilment overview…
           </p>
         ) : overview ? (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <BentoGrid featured className="mt-8">
             {overviewCards.map((card) => (
               <article
                 key={card.value}
@@ -140,7 +141,7 @@ export function OperationsDashboardPage() {
                 <p className="mt-2 text-sm text-mocha">{card.description}</p>
               </article>
             ))}
-          </div>
+          </BentoGrid>
         ) : (
           <p className="mt-8 border border-sand/50 bg-white/60 p-5 text-sm text-mocha">
             The fulfilment overview is unavailable. Try loading it again.
