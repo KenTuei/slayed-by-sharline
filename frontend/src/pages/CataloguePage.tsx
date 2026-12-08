@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { GlareCard } from '../components/ui/GlareCard'
 import {
   CatalogueApiError,
   getCategories,
@@ -41,6 +42,7 @@ function ProductCard({ product }: { product: ProductSummaryResponse }) {
 
   return (
     <article className="min-w-0">
+      <GlareCard className="min-w-0">
       <Link
         to={`/products/${product.slug}`}
         className="group block focus-visible:outline-offset-4"
@@ -79,6 +81,7 @@ function ProductCard({ product }: { product: ProductSummaryResponse }) {
           </p>
         </div>
       </Link>
+      </GlareCard>
       <p className="mt-2 text-xs leading-5 text-mocha">
         {availability.length > 0
           ? availability.join(' · ')

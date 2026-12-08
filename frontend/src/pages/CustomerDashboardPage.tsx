@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { BentoGrid } from '../components/ui/BentoGrid'
 import { useAuth } from '../hooks/useAuth'
 import { getCustomerOrders } from '../services/cart'
 import type { CustomerOrder } from '../services/cart'
@@ -19,8 +20,14 @@ function formatDate(value: string) {
   }).format(new Date(value))
 }
 
-function getOrderStatusLabel(status: CustomerOrder['status']) {
-  return status === 'CANCELLED' ? 'Cancelled' : 'Awaiting confirmation'
+const orderStatusLabels: Record<CustomerOrder['status'], string> = {
+  PENDING_CONFIRMATION: 'Awaiting confirmation',
+  CONFIRMED: 'Confirmed',
+  PROCESSING: 'Being prepared',
+  READY_FOR_DISPATCH: 'Ready for dispatch',
+  OUT_FOR_DELIVERY: 'Out for delivery',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
 }
 
 function getLoadErrorMessage(error: unknown) {
@@ -110,7 +117,7 @@ export function CustomerDashboardPage() {
           </div>
         )}
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <BentoGrid className="mt-8 xl:grid-cols-2">
           <article className="border border-sand/50 bg-white/60 p-5 sm:p-6">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-mocha">
               Orders placed
@@ -127,7 +134,7 @@ export function CustomerDashboardPage() {
               {isLoading ? '…' : error ? '—' : pendingOrders.length}
             </p>
           </article>
-        </div>
+        </BentoGrid>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(16rem,0.8fr)]">
           <section aria-labelledby="recent-orders-title">
@@ -192,7 +199,7 @@ export function CustomerDashboardPage() {
                         {order.items.length === 1 ? 'item' : 'items'}
                       </p>
                       <span className="mt-3 inline-flex border border-sand/70 px-3 py-1 text-xs font-semibold text-brown">
-                        {getOrderStatusLabel(order.status)}
+                        {orderStatusLabels[order.status]}
                       </span>
                     </div>
                     <p className="text-sm font-semibold text-brown">

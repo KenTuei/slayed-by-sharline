@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { AnimatedTabs } from '../components/ui/AnimatedTabs'
+import { GlareCard } from '../components/ui/GlareCard'
+import { StatefulButton } from '../components/ui/StatefulButton'
+import { StickyScrollReveal } from '../components/ui/StickyScrollReveal'
 import { useCart } from '../hooks/useCart'
 import {
   CatalogueApiError,
@@ -64,6 +68,7 @@ function ProductDetails({ slug }: { slug: string }) {
   const [state, setState] = useState<ProductState>({ status: 'loading' })
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
+  const [selectedTab, setSelectedTab] = useState('story')
   const [retryCount, setRetryCount] = useState(0)
   const [quantity, setQuantity] = useState(1)
   const [isAdding, setIsAdding] = useState(false)
@@ -187,8 +192,8 @@ function ProductDetails({ slug }: { slug: string }) {
         </nav>
 
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
-          <div>
-            <div className="relative aspect-[4/5] overflow-hidden bg-beige">
+          <StickyScrollReveal sticky>
+            <GlareCard className="relative aspect-[4/5] bg-beige">
               {activeImage ? (
                 <img
                   src={activeImage.location}
@@ -205,7 +210,7 @@ function ProductDetails({ slug }: { slug: string }) {
                   Illustrative photo
                 </span>
               )}
-            </div>
+            </GlareCard>
             {images.length > 1 && (
               <div className="mt-3 grid grid-cols-4 gap-3">
                 {images.map((image, index) => (
@@ -231,7 +236,7 @@ function ProductDetails({ slug }: { slug: string }) {
                 ))}
               </div>
             )}
-          </div>
+          </StickyScrollReveal>
 
           <div className="lg:py-5">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-mocha">
@@ -245,9 +250,16 @@ function ProductDetails({ slug }: { slug: string }) {
                 ? formatKes(selectedVariant.priceKes)
                 : `From ${formatKes(product.product.priceFromKes)}`}
             </p>
-            <p className="mt-6 whitespace-pre-line text-base leading-7 text-brown/80">
-              {product.description}
-            </p>
+            <div className="mt-7">
+              <AnimatedTabs
+                activeId={selectedTab}
+                onChange={setSelectedTab}
+                items={[
+                  { id: 'story', label: 'Details', content: <p className="whitespace-pre-line text-sm leading-7 text-brown/80">{product.description || 'Product details are not available yet.'}</p> },
+                  { id: 'availability', label: 'Availability', content: <p className="text-sm leading-7 text-mocha">{selectedVariant?.readyStockAvailable ? 'Ready stock is available.' : selectedVariant?.preorderAvailable ? 'Available by pre-order.' : 'Currently unavailable.'} Availability is checked again when you add an item to your bag.</p> },
+                ]}
+              />
+            </div>
 
             {product.variants.length > 1 && (
               <fieldset className="mt-8">
@@ -308,19 +320,19 @@ function ProductDetails({ slug }: { slug: string }) {
                   }}
                   className="ml-4 w-20 border border-sand/70 bg-white px-3 py-2 text-sm text-brown"
                 />
-                <button
+                <StatefulButton
                   type="button"
                   onClick={() => void handleAddToBag()}
-                  disabled={!isAvailable || isAdding || cartLoading}
-                  className="mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream transition-colors hover:bg-mocha disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={!isAvailable || cartLoading}
+                  loading={isAdding}
+                  loadingLabel="Adding to bag…"
+                  className="mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream hover:bg-mocha"
                 >
-                  {isAdding
-                    ? 'Adding to bag…'
-                    : selectedVariant.preorderAvailable &&
+                  {selectedVariant.preorderAvailable &&
                         !selectedVariant.readyStockAvailable
                       ? 'Add pre-order to bag'
                       : 'Add to bag'}
-                </button>
+                </StatefulButton>
                 {cartMessage && (
                   <p role="status" className="mt-3 text-sm text-success">
                     {cartMessage}{' '}

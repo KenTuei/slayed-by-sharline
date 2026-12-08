@@ -189,7 +189,7 @@ export function GlobalReachSection() {
     <motion.section
       ref={sectionRef}
       aria-labelledby="global-reach-heading"
-      className="overflow-hidden bg-beige/55 py-14 sm:py-20"
+      className="overflow-hidden bg-beige/55 py-8 sm:py-12"
       initial={false}
       animate={
         prefersReducedMotion || isInView
@@ -222,7 +222,7 @@ export function GlobalReachSection() {
         <div
           role="img"
           aria-label="A warm-toned three-dimensional globe centered on Nairobi, with subtle animated arcs and connection points."
-          className="relative mx-auto aspect-square w-full max-w-[42rem] bg-[radial-gradient(ellipse_at_center,rgba(247,242,233,0.9)_0%,rgba(233,221,204,0)_68%)]"
+          className="relative mx-auto aspect-square w-full max-w-[34rem] bg-[radial-gradient(ellipse_at_center,rgba(247,242,233,0.9)_0%,rgba(233,221,204,0)_68%)]"
         >
           <Canvas
             aria-hidden="true"

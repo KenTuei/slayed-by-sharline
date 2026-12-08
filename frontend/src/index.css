@@ -55,6 +55,33 @@ html {
   animation: editorial-enter 800ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
+.bento-grid {
+  grid-auto-rows: minmax(8rem, auto);
+}
+
+.bento-grid[data-featured='true'] > :first-child {
+  background: color-mix(in srgb, var(--color-beige) 58%, white);
+}
+
+@media (min-width: 40rem) {
+  .bento-grid[data-featured='true'] > :first-child {
+    grid-column: span 2;
+  }
+}
+
+@media (min-width: 80rem) {
+  .bento-grid[data-featured='true'] > :first-child {
+    grid-column: auto;
+    grid-row: span 1;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  #dashboard-navigation {
+    width: 100% !important;
+  }
+}
+
 body {
   min-width: 320px;
   min-height: 100vh;

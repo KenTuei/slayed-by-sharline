@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { StatefulButton } from '../components/ui/StatefulButton'
+import { updateCheckoutFieldFromEvent } from './checkout-field-change'
 import { useAuth } from '../hooks/useAuth'
 import { useCart } from '../hooks/useCart'
 import { placeOrder } from '../services/cart'
@@ -173,10 +175,7 @@ export function CheckoutPage() {
                     }
                     value={details[field.key]}
                     onChange={(event) =>
-                      setDetails((current) => ({
-                        ...current,
-                        [field.key]: event.currentTarget.value,
-                      }))
+                      updateCheckoutFieldFromEvent(field.key, event, setDetails)
                     }
                     className="mt-2 block w-full border border-sand/70 bg-white px-4 py-3 text-sm text-brown outline-none focus:border-mocha"
                   />
@@ -188,13 +187,14 @@ export function CheckoutPage() {
                   {requestError}
                 </p>
               )}
-              <button
+              <StatefulButton
                 type="submit"
-                disabled={isSubmitting}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 text-sm font-semibold text-cream hover:bg-mocha disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                loading={isSubmitting}
+                loadingLabel="Placing order…"
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 text-sm font-semibold text-cream hover:bg-mocha sm:w-auto"
               >
-                {isSubmitting ? 'Placing order…' : 'Place order'}
-              </button>
+                Place order
+              </StatefulButton>
               <p className="text-xs leading-5 text-mocha">
                 Placing an order does not take payment. Ready-stock items are
                 reserved until the order is confirmed or cancelled.
