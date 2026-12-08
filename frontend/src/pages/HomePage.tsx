@@ -36,6 +36,16 @@ const heroSlides = [
       'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=1800&q=90',
     imageAlt: 'White and orange athletic shoes displayed on a box',
   },
+  {
+    image:
+      'https://images.unsplash.com/photo-1777987601447-266e128de448?auto=format&fit=crop&w=1800&q=85',
+    imageAlt: 'Brown leather loafers styled as a modern product still life',
+  },
+  {
+    image:
+      'https://images.unsplash.com/photo-1758542988969-39a10168b2ce?auto=format&fit=crop&w=1800&q=85',
+    imageAlt: 'Minimal black leather handbag against a light background',
+  },
 ]
 
 const categories: Array<{
@@ -303,8 +313,6 @@ function DeferredGlobalReachSection() {
 
 export function HomePage() {
   const [activeHeroSlide, setActiveHeroSlide] = useState(0)
-  const [isAutoplayPaused, setIsAutoplayPaused] = useState(false)
-  const [isHoveringHero, setIsHoveringHero] = useState(false)
   const [isHeroFocused, setIsHeroFocused] = useState(false)
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -323,12 +331,7 @@ export function HomePage() {
   }, [])
 
   useEffect(() => {
-    if (
-      prefersReducedMotion ||
-      isAutoplayPaused ||
-      isHoveringHero ||
-      isHeroFocused
-    ) {
+    if (prefersReducedMotion || isHeroFocused) {
       return
     }
 
@@ -336,20 +339,10 @@ export function HomePage() {
       setActiveHeroSlide(
         (currentSlide) => (currentSlide + 1) % heroSlides.length,
       )
-    }, 5500)
+    }, 3500)
 
     return () => window.clearInterval(intervalId)
-  }, [
-    activeHeroSlide,
-    isAutoplayPaused,
-    isHeroFocused,
-    isHoveringHero,
-    prefersReducedMotion,
-  ])
-
-  const showHeroSlide = (slideIndex: number) => {
-    setActiveHeroSlide((slideIndex + heroSlides.length) % heroSlides.length)
-  }
+  }, [activeHeroSlide, isHeroFocused, prefersReducedMotion])
 
   return (
     <>
@@ -369,8 +362,6 @@ export function HomePage() {
         aria-label="Featured campaign"
         aria-roledescription="carousel"
         className="relative isolate min-h-[40rem] overflow-hidden bg-[#d7c2a8] md:min-h-[min(48rem,calc(100svh-2.25rem))]"
-        onMouseEnter={() => setIsHoveringHero(true)}
-        onMouseLeave={() => setIsHoveringHero(false)}
         onFocusCapture={() => setIsHeroFocused(true)}
         onBlurCapture={(event) => {
           if (
@@ -383,89 +374,6 @@ export function HomePage() {
       >
         <div className="absolute inset-0 bg-gradient-to-r from-[#f7f2e9]/95 via-[#f7f2e9]/75 to-[#f7f2e9]/5 md:from-[#f7f2e9]/95 md:via-[#f7f2e9]/65 md:to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-brown/20 via-transparent to-transparent md:hidden" />
-
-        <div
-          role="group"
-          aria-label="Campaign image controls"
-          className="absolute right-[var(--spacing-page-x)] top-24 z-10 flex items-center gap-1 rounded-full border border-white/50 bg-cream/90 p-1.5 text-brown shadow-sm backdrop-blur-sm"
-        >
-          <button
-            type="button"
-            aria-label="Previous campaign image"
-            onClick={() => showHeroSlide(activeHeroSlide - 1)}
-            className="grid size-8 place-items-center rounded-full transition-colors hover:bg-beige"
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4">
-              <path
-                d="m12 4-6 6 6 6"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.5"
-              />
-            </svg>
-          </button>
-          {heroSlides.map((slide, index) => (
-            <button
-              key={slide.image}
-              type="button"
-              aria-label={`Show campaign image ${index + 1}`}
-              aria-pressed={index === activeHeroSlide}
-              onClick={() => showHeroSlide(index)}
-              className={`grid size-6 place-items-center rounded-full transition-colors ${
-                index === activeHeroSlide ? 'bg-beige' : 'hover:bg-beige/70'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`size-1.5 rounded-full ${
-                  index === activeHeroSlide ? 'bg-brown' : 'bg-mocha/50'
-                }`}
-              />
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-label={
-              prefersReducedMotion
-                ? 'Automatic slide changes are disabled by reduced-motion preference'
-                : isAutoplayPaused
-                  ? 'Resume campaign slideshow'
-                  : 'Pause campaign slideshow'
-            }
-            onClick={() => setIsAutoplayPaused((paused) => !paused)}
-            disabled={prefersReducedMotion}
-            className="grid size-8 place-items-center rounded-full transition-colors hover:bg-beige disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isAutoplayPaused ? (
-              <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4">
-                <path d="m7 4 9 6-9 6V4Z" fill="currentColor" />
-              </svg>
-            ) : (
-              <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4">
-                <path d="M6 4h3v12H6zM12 4h3v12h-3z" fill="currentColor" />
-              </svg>
-            )}
-          </button>
-          <button
-            type="button"
-            aria-label="Next campaign image"
-            onClick={() => showHeroSlide(activeHeroSlide + 1)}
-            className="grid size-8 place-items-center rounded-full transition-colors hover:bg-beige"
-          >
-            <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4">
-              <path
-                d="m8 4 6 6-6 6"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.5"
-              />
-            </svg>
-          </button>
-        </div>
 
         <PageContainer className="relative flex min-h-[40rem] items-end pb-14 pt-32 md:min-h-[min(48rem,calc(100svh-2.25rem))] md:items-center md:pb-16 md:pt-28">
           <motion.div className="home-hero-copy max-w-2xl">
