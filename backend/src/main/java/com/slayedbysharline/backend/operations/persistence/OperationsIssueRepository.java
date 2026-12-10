@@ -1,0 +1,1 @@
+package com.slayedbysharline.backend.operations.persistence;import java.util.*;import org.springframework.data.jpa.repository.JpaRepository;import com.slayedbysharline.backend.operations.domain.OperationsIssue;public interface OperationsIssueRepository extends JpaRepository<OperationsIssue,UUID>{List<OperationsIssue> findAllByOrderByUpdatedAtDesc();}

@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "product_images")
 public class ProductImage {
+	public static final String LEGACY_PLACEHOLDER_ALT_PREFIX = "Representative stock photo:";
 
 	@Id
 	@Column(nullable = false, updatable = false)

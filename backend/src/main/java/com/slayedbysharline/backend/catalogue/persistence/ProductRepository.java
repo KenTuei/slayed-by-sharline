@@ -19,6 +19,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
 	long countByStatus(ProductStatus status);
 	boolean existsBySlug(String slug);
+	Optional<Product> findBySlug(String slug);
 	boolean existsBySlugAndIdNot(String slug, UUID id);
 
 	@EntityGraph(attributePaths = "category")
@@ -28,6 +29,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 		select count(product)
 		from Product product
 		where product.status = :status
+			and product.storefrontVisible = true
 			and product.category.active = true
 			and exists (
 				select variant.id
@@ -44,7 +46,10 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 			SELECT product
 			FROM Product product
 			WHERE product.status = :status
+				AND product.storefrontVisible = TRUE
 				AND product.category.active = TRUE
+				AND (:featured IS NULL OR product.featured = :featured)
+				AND (:newArrival IS NULL OR product.newArrival = :newArrival)
 				AND (:categorySlug IS NULL OR product.category.slug = :categorySlug)
 				AND (
 					:search = ''
@@ -99,7 +104,10 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 			SELECT COUNT(product)
 			FROM Product product
 			WHERE product.status = :status
+				AND product.storefrontVisible = TRUE
 				AND product.category.active = TRUE
+				AND (:featured IS NULL OR product.featured = :featured)
+				AND (:newArrival IS NULL OR product.newArrival = :newArrival)
 				AND (:categorySlug IS NULL OR product.category.slug = :categorySlug)
 				AND (
 					:search = ''
@@ -138,6 +146,8 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 			""")
 	Page<Product> findPublicProducts(
 			@Param("status") ProductStatus status,
+			@Param("featured") Boolean featured,
+			@Param("newArrival") Boolean newArrival,
 			@Param("categorySlug") String categorySlug,
 			@Param("search") String search,
 			@Param("size") String size,
@@ -154,6 +164,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 		FROM Product product
 		WHERE product.slug = :slug
 			AND product.status = :status
+			AND product.storefrontVisible = TRUE
 			AND product.category.active = TRUE
 			AND EXISTS (
 				SELECT variant.id

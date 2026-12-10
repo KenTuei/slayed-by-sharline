@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
 import { getAdminReports } from '../services/admin'
 import type { AdminReports, AdminPeriodSummary } from '../services/admin'
+import { AdminPageHeader } from '../components/admin/AdminPageHeader'
 
 function formatKes(amount: number) {
   return new Intl.NumberFormat('en-KE', {
@@ -32,7 +33,7 @@ function PeriodCard({
   period: AdminPeriodSummary
 }) {
   return (
-    <article className="border border-sand/50 bg-white/70 p-5 sm:p-6">
+    <article className="rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_8px_24px_rgba(56,39,31,0.05)] sm:p-6">
       <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mocha">
         {label} sales
       </p>
@@ -69,7 +70,7 @@ function SalesChart({ reports }: { reports: AdminReports }) {
   const labelIndexes = new Set([0, 7, 14, 21, reports.dailySales.length - 1])
 
   return (
-    <section className="mt-8 border border-sand/50 bg-white/70 p-5 sm:p-7">
+    <section className="admin-surface mt-7 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mocha">
@@ -174,7 +175,7 @@ function SalesList({
   rows: Array<{ label: string; quantity: number; salesValueKes: number }>
 }) {
   return (
-    <section className="border border-sand/50 bg-white/70 p-5 sm:p-6">
+    <section className="rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_8px_24px_rgba(56,39,31,0.05)] sm:p-6">
       <h2 className="font-display text-xl text-brown">{title}</h2>
       {rows.length === 0 ? (
         <p className="mt-4 text-sm text-mocha">{emptyMessage}</p>
@@ -257,18 +258,7 @@ export function AdminReportsPage() {
   return (
     <section className="py-10 sm:px-6 sm:py-12">
       <PageContainer>
-        <header className="border-b border-sand/50 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-            Business performance
-          </p>
-          <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
-            Sales &amp; reports
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
-            Delivered orders count as sales. Collections show confirmed
-            payments separately and do not determine sales value.
-          </p>
-        </header>
+        <AdminPageHeader eyebrow="Business performance" title="Sales & reports" description="Delivered orders count as sales. Collections show confirmed payments separately and do not determine sales value." />
 
         {error && (
           <div
@@ -322,7 +312,7 @@ export function AdminReportsPage() {
             </section>
 
             <section className="mt-8 grid gap-4 lg:grid-cols-[1.2fr_1fr_1fr]">
-              <article className="border border-sand/50 bg-white/70 p-5 sm:p-6">
+              <article className="rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_8px_24px_rgba(56,39,31,0.05)] sm:p-6">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mocha">
                   Gross profit this month
                 </p>
@@ -344,7 +334,7 @@ export function AdminReportsPage() {
                 )}
               </article>
 
-              <article className="border border-sand/50 bg-white/70 p-5 sm:p-6">
+              <article className="rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_8px_24px_rgba(56,39,31,0.05)] sm:p-6">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mocha">
                   Customers this month
                 </p>
@@ -364,7 +354,7 @@ export function AdminReportsPage() {
                 </p>
               </article>
 
-              <article className="border border-sand/50 bg-white/70 p-5 sm:p-6">
+              <article className="rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_8px_24px_rgba(56,39,31,0.05)] sm:p-6">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mocha">
                   Delivered orders by staff
                 </p>

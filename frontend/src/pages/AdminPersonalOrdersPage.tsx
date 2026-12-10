@@ -5,6 +5,7 @@ import {
   markAdminPersonalOrderReviewed,
 } from '../services/admin'
 import type { AdminPersonalOrderRequest } from '../services/admin'
+import { AdminPageHeader } from '../components/admin/AdminPageHeader'
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-KE', {
@@ -81,18 +82,7 @@ export function AdminPersonalOrdersPage() {
   return (
     <section className="py-10 sm:px-6 sm:py-12">
       <PageContainer>
-        <div className="border-b border-sand/50 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-            Separate enquiry service
-          </p>
-          <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
-            Personal Orders enquiries
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
-            New requests from customers for items outside the regular
-            catalogue. Contact each customer to discuss their request.
-          </p>
-        </div>
+        <AdminPageHeader eyebrow="Separate enquiry service" title="Personal Orders enquiries" description="New requests from customers for items outside the regular catalogue. Contact each customer to discuss their request." />
 
         {error && (
           <div
@@ -115,7 +105,7 @@ export function AdminPersonalOrdersPage() {
             Loading customer enquiries…
           </p>
         ) : requests.length === 0 ? (
-          <div className="mt-8 border border-sand/50 bg-white/60 p-8 text-center">
+          <div className="admin-surface mt-7 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-8 text-center shadow-[0_12px_36px_rgba(56,39,31,0.06)]">
             <h2 className="font-display text-2xl text-brown">
               No enquiries yet
             </h2>
@@ -128,7 +118,7 @@ export function AdminPersonalOrdersPage() {
             {requests.map((request) => (
               <article
                 key={request.id}
-                className="border border-sand/50 bg-white/60 p-5 sm:p-7"
+                className="admin-surface rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-7"
               >
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b border-sand/40 pb-4">
                   <div>

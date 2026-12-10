@@ -92,6 +92,50 @@ class CustomerOrderPostgresIntegrationTest {
 
 	@Test
 	@Transactional
+	void checkoutRejectsAProductHiddenFromTheStorefront() {
+		String token = UUID.randomUUID().toString();
+		UserAccount customer = userAccountRepository.saveAndFlush(new UserAccount(
+			"Hidden Product Customer", "hidden-" + token + "@example.test",
+			"test-password-hash", UserRole.CUSTOMER));
+		ProductCategory category = categoryRepository.findBySlugAndActiveTrue("womens-shoes").orElseThrow();
+		Product product = new Product(category, "hidden-product-" + token, "Hidden product",
+			"Test listing", ProductStatus.ACTIVE);
+		product.updateContent(null, null, null, null, null, null, null, false, false, false);
+		product = productRepository.saveAndFlush(product);
+		ProductVariant variant = variantRepository.saveAndFlush(new ProductVariant(product,
+			"hidden-variant-" + token, "40", null, new BigDecimal("1000.00"), 5, false));
+
+		assertThatThrownBy(() -> cartService.addItem(customer.getId(),
+			new CartItemRequest(variant.getId(), 1)))
+			.isInstanceOf(ResponseStatusException.class)
+			.satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
+				.isEqualTo(HttpStatus.CONFLICT));
+	}
+
+	@Test
+	@Transactional
+	void checkoutRejectsAQuantityWithoutReadyStockOrPreorderAvailability() {
+		String token = UUID.randomUUID().toString();
+		UserAccount customer = userAccountRepository.saveAndFlush(new UserAccount(
+			"Unavailable Stock Customer", "unavailable-" + token + "@example.test",
+			"test-password-hash", UserRole.CUSTOMER));
+		ProductCategory category = categoryRepository.findBySlugAndActiveTrue("womens-shoes").orElseThrow();
+		Product product = productRepository.saveAndFlush(new Product(category,
+			"unavailable-product-" + token, "Unavailable product", "Test listing", ProductStatus.ACTIVE));
+		ProductVariant variant = variantRepository.saveAndFlush(new ProductVariant(product,
+			"unavailable-variant-" + token, "40", null, new BigDecimal("1000.00"), 0, false));
+		cartService.addItem(customer.getId(), new CartItemRequest(variant.getId(), 1));
+
+		assertThatThrownBy(() -> orderService.placeOrder(customer.getId(), new PlaceOrderRequest(
+			"Unavailable Stock Customer", "unavailable-" + token + "@example.test",
+			"+254700000001", "Test Street", "Test Estate", "Test Building")))
+			.isInstanceOf(ResponseStatusException.class)
+			.satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
+				.isEqualTo(HttpStatus.CONFLICT));
+	}
+
+	@Test
+	@Transactional
 	void pricesOrdersOnTheServerReservesReadyStockAndRestoresItWhenCancelled() {
 		var initialOverview = adminOverviewService.getOverview();
 		String token = UUID.randomUUID().toString();

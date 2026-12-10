@@ -1,12 +1,15 @@
-import { AppRouter } from './routes/AppRouter'
+﻿import { AppRouter } from './routes/AppRouter'
 import { AuthProvider } from './contexts/AuthContext'
 import { CartProvider } from './contexts/CartProvider'
+import { WishlistProvider } from './contexts/WishlistProvider'
 
 function App() {
   return (
     <AuthProvider>
       <CartProvider>
-        <AppRouter />
+        <WishlistProvider>
+          <AppRouter />
+        </WishlistProvider>
       </CartProvider>
     </AuthProvider>
   )

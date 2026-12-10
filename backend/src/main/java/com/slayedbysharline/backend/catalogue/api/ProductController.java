@@ -31,18 +31,16 @@ public class ProductController {
 			@RequestParam(required = false) BigDecimal minPrice,
 			@RequestParam(required = false) BigDecimal maxPrice,
 			@RequestParam(required = false) String availability,
+			@RequestParam(required = false) Boolean featured,
+			@RequestParam(required = false) Boolean newArrival,
 			@RequestParam(defaultValue = "newest") String sort,
 			@PageableDefault(size = 20) Pageable pageable) {
-		return catalogueQueryService.listProducts(
-			category,
-			search,
-			size,
-			color,
-			minPrice,
-			maxPrice,
-			availability,
-			sort,
-			pageable);
+		if (featured == null && newArrival == null) {
+			return catalogueQueryService.listProducts(category, search, size, color, minPrice,
+				maxPrice, availability, sort, pageable);
+		}
+		return catalogueQueryService.listProducts(category, search, size, color, minPrice,
+			maxPrice, availability, sort, featured, newArrival, pageable);
 	}
 
 	@GetMapping("/{slug}")

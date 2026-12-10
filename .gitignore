@@ -26,3 +26,5 @@ Thumbs.db
 .coverage
 htmlcov/
 coverage/
+# Local product image uploads
+backend/uploads/

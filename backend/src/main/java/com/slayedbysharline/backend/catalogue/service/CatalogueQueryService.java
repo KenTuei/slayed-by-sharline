@@ -13,6 +13,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,8 @@ import com.slayedbysharline.backend.catalogue.storage.ImageStorageService;
 
 @Service
 public class CatalogueQueryService {
+	@Autowired(required = false)
+	private com.slayedbysharline.backend.operations.service.OperationsOfferService offerService;
 
 	private static final int MAX_PAGE_SIZE = 100;
 	private static final int MAX_FILTER_LENGTH = 100;
@@ -91,6 +94,15 @@ public class CatalogueQueryService {
 			String availability,
 			String sort,
 			Pageable pageable) {
+		return listProducts(categorySlug, search, size, color, minPrice, maxPrice,
+			availability, sort, null, null, pageable);
+	}
+
+	@Transactional(readOnly = true)
+	public PageResponse<ProductSummaryResponse> listProducts(
+			String categorySlug, String search, String size, String color,
+			BigDecimal minPrice, BigDecimal maxPrice, String availability,
+			String sort, Boolean featured, Boolean newArrival, Pageable pageable) {
 		String normalizedCategorySlug = normalize(categorySlug);
 		if (normalizedCategorySlug != null) {
 			productCategoryRepository.findBySlugAndActiveTrue(normalizedCategorySlug)
@@ -127,6 +139,8 @@ public class CatalogueQueryService {
 			Math.min(pageable.getPageSize(), MAX_PAGE_SIZE));
 		Page<Product> products = productRepository.findPublicProducts(
 			ProductStatus.ACTIVE,
+			featured,
+			newArrival,
 			normalizedCategorySlug,
 			normalizedSearch,
 			normalizedSize,
@@ -140,11 +154,12 @@ public class CatalogueQueryService {
 		List<Product> productList = products.getContent();
 		Map<UUID, List<ProductVariant>> variantsByProduct = loadVariants(productList);
 		Map<UUID, List<ProductImage>> imagesByProduct = loadImages(productList);
+		var quotes = priceQuotes(variantsByProduct.values().stream().flatMap(Collection::stream).toList());
 		List<ProductSummaryResponse> content = productList.stream()
 			.map(product -> toProductSummary(
 				product,
 				variantsByProduct.getOrDefault(product.getId(), List.of()),
-				imagesByProduct.getOrDefault(product.getId(), List.of())))
+				imagesByProduct.getOrDefault(product.getId(), List.of()), quotes))
 			.toList();
 
 		return new PageResponse<>(
@@ -181,12 +196,20 @@ public class CatalogueQueryService {
 			.findAllByProduct_IdAndActiveTrueOrderBySkuAsc(product.getId());
 		List<ProductImage> images = productImageRepository
 			.findAllByProduct_IdOrderByDisplayOrderAsc(product.getId());
+		images = storefrontImages(images);
+		var quotes = priceQuotes(variants);
 
 		return new ProductDetailResponse(
-			toProductSummary(product, variants, images),
+			toProductSummary(product, variants, images, quotes),
 			product.getDescription(),
+			product.getMaterial(),
+			product.getProductColour(),
+			product.getDesign(),
+			product.getFit(),
+			product.getOccasion(),
+			product.getCareInstructions(),
 			images.stream().map(this::toImageResponse).toList(),
-			variants.stream().map(this::toVariantResponse).toList());
+			variants.stream().map(variant -> toVariantResponse(variant, quotes)).toList());
 	}
 
 	@Transactional(readOnly = true)
@@ -206,6 +229,7 @@ public class CatalogueQueryService {
 		List<Product> products = new ArrayList<>(productsById.values());
 		Map<UUID, List<ProductVariant>> variantsByProduct = loadVariants(products);
 		Map<UUID, List<ProductImage>> imagesByProduct = loadImages(products);
+		var quotes = priceQuotes(variantsByProduct.values().stream().flatMap(Collection::stream).toList());
 
 		return combinations.stream()
 			.map(combination -> new CuratedCombinationResponse(
@@ -220,7 +244,7 @@ public class CatalogueQueryService {
 						List.of()),
 					imagesByProduct.getOrDefault(
 						combination.getShoeProduct().getId(),
-						List.of())),
+						List.of()), quotes),
 				toProductSummary(
 					combination.getHandbagProduct(),
 					variantsByProduct.getOrDefault(
@@ -228,7 +252,7 @@ public class CatalogueQueryService {
 						List.of()),
 					imagesByProduct.getOrDefault(
 						combination.getHandbagProduct().getId(),
-						List.of()))))
+						List.of()), quotes)))
 			.toList();
 	}
 
@@ -257,17 +281,27 @@ public class CatalogueQueryService {
 	private ProductSummaryResponse toProductSummary(
 			Product product,
 			List<ProductVariant> variants,
-			List<ProductImage> images) {
-		BigDecimal priceFromKes = variants.stream()
-			.map(ProductVariant::getPriceKes)
-			.min(BigDecimal::compareTo)
+			List<ProductImage> images,
+			Map<UUID, com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote> quotes) {
+		var productQuotes = variants.stream()
+			.map(variant -> quotes.get(variant.getId()))
+			.toList();
+		var startingQuote = productQuotes.stream()
+			.min(java.util.Comparator.comparing(
+				com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::sellingPriceKes))
 			.orElseThrow(() -> new IllegalStateException(
 				"Public products must have at least one active variant"));
+		var promotionalQuote = productQuotes.stream()
+			.filter(com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::onOffer)
+			.min(java.util.Comparator.comparing(
+				com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::sellingPriceKes))
+			.orElse(null);
+		BigDecimal priceFromKes = startingQuote.sellingPriceKes();
 		boolean readyStockAvailable = variants.stream()
 			.anyMatch(variant -> variant.getStockOnHand() > 0);
 		boolean preorderAvailable = variants.stream()
 			.anyMatch(ProductVariant::isPreorderEnabled);
-		ProductImageResponse primaryImage = images.stream()
+		ProductImageResponse primaryImage = storefrontImages(images).stream()
 			.findFirst()
 			.map(this::toImageResponse)
 			.orElse(null);
@@ -276,11 +310,27 @@ public class CatalogueQueryService {
 			product.getId(),
 			product.getSlug(),
 			product.getName(),
+			product.getShortDescription(),
 			toCategoryResponse(product.getCategory()),
 			priceFromKes,
 			primaryImage,
 			readyStockAvailable,
-			preorderAvailable);
+			preorderAvailable,
+			product.isNewArrival(),
+			product.isFeatured(),
+			startingQuote.originalPriceKes(),
+			startingQuote.onOffer(),
+			productQuotes.stream().anyMatch(com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::onOffer),
+			productQuotes.stream().map(com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::revalidateAfterMs).filter(java.util.Objects::nonNull).min(Long::compareTo).orElse(null),
+			promotionalQuote == null ? null : promotionalQuote.sellingPriceKes(),
+			promotionalQuote == null ? null : promotionalQuote.originalPriceKes());
+	}
+
+	private List<ProductImage> storefrontImages(List<ProductImage> images) {
+		return images.stream()
+			.filter(image -> !image.getAltText()
+				.startsWith(ProductImage.LEGACY_PLACEHOLDER_ALT_PREFIX))
+			.toList();
 	}
 
 	private CategoryResponse toCategoryResponse(ProductCategory category) {
@@ -299,14 +349,27 @@ public class CatalogueQueryService {
 			image.getId());
 	}
 
-	private ProductVariantResponse toVariantResponse(ProductVariant variant) {
+	private ProductVariantResponse toVariantResponse(ProductVariant variant, Map<UUID, com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote> quotes) {
+		var quote = quotes.get(variant.getId());
 		return new ProductVariantResponse(
 			variant.getId(),
 			variant.getSku(),
 			variant.getSizeLabel(),
 			variant.getColorName(),
-			variant.getPriceKes(),
+			quote.sellingPriceKes(),
+			variant.getStockOnHand(),
+			variant.isActive(),
 			variant.getStockOnHand() > 0,
-			variant.isPreorderEnabled());
+			variant.isPreorderEnabled(),
+			quote.originalPriceKes(),
+			quote.onOffer(),
+			quote.revalidateAfterMs());
+	}
+
+	private Map<UUID, com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote> priceQuotes(List<ProductVariant> variants) {
+		java.time.Instant now = java.time.Instant.now();
+		if (offerService != null) return offerService.priceQuotes(variants, now);
+		return variants.stream().collect(Collectors.toMap(ProductVariant::getId,
+			variant -> new com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote(variant.getPriceKes(), variant.getPriceKes(), false, null)));
 	}
 }

@@ -47,6 +47,22 @@ export interface OperationsOverview {
   deliveredOrdersCount: number
 }
 
+export interface OperationsProduct {
+  id: string; slug: string; name: string; description: string; shortDescription: string | null
+  material: string | null; productColour: string | null; design: string | null; fit: string | null
+  occasion: string | null; careInstructions: string | null; status: string; categoryName: string
+  categorySlug: string; priceFromKes: number | null; totalAvailableStock: number
+  images: Array<{id:string; location:string; altText:string; displayOrder:number}>
+  variants: Array<{id:string;sku:string;sizeLabel:string|null;colorName:string|null;priceKes:number;stockOnHand:number;active:boolean;preorderEnabled:boolean}>
+}
+export interface OperationsOffer { id:string; name:string; discountType:'PERCENT'|'FIXED'; discountValue:number; productId:string|null; productName:string|null; variantId:string|null; sku:string|null; startsAt:string; endsAt:string; active:boolean; state:'ACTIVE'|'SCHEDULED'|'INACTIVE'|'EXPIRED'; createdBy:string; createdAt:string }
+export interface OperationsStockHistory {id:string;productName:string;sku:string;sizeLabel:string|null;colorName:string|null;previousStock:number;newStock:number;reason:string;staffName:string;changedAt:string}
+export interface OperationsPriceHistory {id:string;productName:string;sku:string;sizeLabel:string|null;colorName:string|null;previousPriceKes:number;newPriceKes:number;staffName:string;changedAt:string}
+export interface OperationsIssue {id:string;orderReference:string|null;title:string;details:string;status:'OPEN'|'RESOLVED';createdBy:string;resolvedBy:string|null;createdAt:string;updatedAt:string}
+export interface OperationsOfferEvent {id:string;offerName:string;productName:string;sku:string|null;action:string;staffName:string;changedAt:string}
+export interface OperationsIssueEvent {id:string;title:string;orderReference:string|null;action:string;staffName:string;changedAt:string}
+export interface OperationsOrderEvent {id:string;orderReference:string;fromStatus:string;toStatus:string;staffName:string;changedAt:string}
+
 async function request<T>(
   path: string,
   method = 'GET',
@@ -99,10 +115,36 @@ async function request<T>(
 export function getOperationsOrders(): Promise<CustomerOrder[]> {
   return request('/api/operations/orders')
 }
+export function setOperationsOrderDeliveryFee(
+  orderReference: string,
+  deliveryFeeKes: number,
+): Promise<CustomerOrder> {
+  return request(
+    `/api/operations/orders/${encodeURIComponent(orderReference)}/delivery-fee`,
+    'PUT',
+    { deliveryFeeKes },
+  )
+}
 
 export function getOperationsOverview(): Promise<OperationsOverview> {
   return request('/api/operations/overview')
 }
+
+export function getOperationsProducts(): Promise<OperationsProduct[]> { return request('/api/operations/products') }
+export function getOperationsLowStockThreshold():Promise<number>{return request('/api/operations/products/inventory-settings/low-stock-threshold')}
+export function adjustOperationsStock(variantId:string, quantity:number, reason:string):Promise<OperationsProduct[]> { return request(`/api/operations/products/variants/${variantId}/stock`,'PATCH',{quantity,reason}) }
+export function updateOperationsPrice(variantId:string, priceKes:number):Promise<OperationsProduct[]> { return request(`/api/operations/products/variants/${variantId}/price`,'PATCH',{priceKes}) }
+export function getOperationsStockHistory():Promise<OperationsStockHistory[]> { return request('/api/operations/products/stock-adjustments') }
+export function getOperationsPriceHistory():Promise<OperationsPriceHistory[]> { return request('/api/operations/products/price-changes') }
+export function getOperationsOffers():Promise<OperationsOffer[]> { return request('/api/operations/offers') }
+export function createOperationsOffer(offer:{name:string;discountType:'PERCENT'|'FIXED';discountValue:number;productId:string;variantId:string|null;startsAt:string;endsAt:string}):Promise<OperationsOffer> { return request('/api/operations/offers','POST',offer) }
+export function setOperationsOfferActive(id:string,active:boolean):Promise<OperationsOffer> { return request(`/api/operations/offers/${id}/active?active=${active}`,'PATCH') }
+export function getOperationsOfferHistory():Promise<OperationsOfferEvent[]> { return request('/api/operations/offers/history') }
+export function getOperationsIssues():Promise<OperationsIssue[]> { return request('/api/operations/issues') }
+export function getOperationsIssueHistory():Promise<OperationsIssueEvent[]> { return request('/api/operations/issues/history') }
+export function getOperationsOrderHistory():Promise<OperationsOrderEvent[]> { return request('/api/operations/activity/orders') }
+export function createOperationsIssue(data:{orderReference:string|null;title:string;details:string}):Promise<OperationsIssue> { return request('/api/operations/issues','POST',data) }
+export function updateOperationsIssue(id:string,resolved:boolean):Promise<OperationsIssue> { return request(`/api/operations/issues/${id}?resolved=${resolved}`,'PATCH') }
 
 export function updateOperationsOrderStatus(
   orderReference: string,

@@ -36,6 +36,36 @@ public class Product {
 	@Column(nullable = false, columnDefinition = "text")
 	private String description;
 
+	@Column(name = "short_description", length = 500)
+	private String shortDescription;
+
+	@Column(length = 120)
+	private String material;
+
+	@Column(name = "product_colour", length = 120)
+	private String productColour;
+
+	@Column(length = 160)
+	private String design;
+
+	@Column(length = 160)
+	private String fit;
+
+	@Column(length = 160)
+	private String occasion;
+
+	@Column(name = "care_instructions", length = 1000)
+	private String careInstructions;
+
+	@Column(name = "new_arrival", nullable = false)
+	private boolean newArrival;
+
+	@Column(nullable = false)
+	private boolean featured;
+
+	@Column(name = "storefront_visible", nullable = false)
+	private boolean storefrontVisible = true;
+
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
 	private ProductStatus status;
@@ -73,6 +103,21 @@ public class Product {
 		this.name = name;
 		this.description = description;
 		this.status = status;
+	}
+
+	public void updateContent(String shortDescription, String material, String productColour,
+			String design, String fit, String occasion, String careInstructions,
+			boolean newArrival, boolean featured, boolean storefrontVisible) {
+		this.shortDescription = shortDescription;
+		this.material = material;
+		this.productColour = productColour;
+		this.design = design;
+		this.fit = fit;
+		this.occasion = occasion;
+		this.careInstructions = careInstructions;
+		this.newArrival = newArrival;
+		this.featured = featured;
+		this.storefrontVisible = storefrontVisible;
 	}
 
 	@PrePersist
@@ -117,6 +162,17 @@ public class Product {
 	public ProductStatus getStatus() {
 		return status;
 	}
+
+	public String getShortDescription() { return shortDescription; }
+	public String getMaterial() { return material; }
+	public String getProductColour() { return productColour; }
+	public String getDesign() { return design; }
+	public String getFit() { return fit; }
+	public String getOccasion() { return occasion; }
+	public String getCareInstructions() { return careInstructions; }
+	public boolean isNewArrival() { return newArrival; }
+	public boolean isFeatured() { return featured; }
+	public boolean isStorefrontVisible() { return storefrontVisible; }
 
 	public Instant getCreatedAt() {
 		return createdAt;

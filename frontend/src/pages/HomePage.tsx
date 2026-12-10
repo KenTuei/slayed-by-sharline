@@ -2,12 +2,15 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { PageContainer } from '../components/common/PageContainer'
+import { ProductSummaryPrice } from '../components/storefront/ProductSummaryPrice'
 import { AppleCardsCarousel } from '../components/ui/AppleCardsCarousel'
 import { GlareCard } from '../components/ui/GlareCard'
 import { HeroParallax } from '../components/ui/HeroParallax'
 import { StickyScrollReveal } from '../components/ui/StickyScrollReveal'
 import { getProducts } from '../services/catalogue'
+import { WishlistButton } from '../components/customer/WishlistButton'
 import type { ProductSummaryResponse } from '../services/catalogue'
+import { usePromotionRevalidation } from '../hooks/usePromotionRevalidation'
 
 const GlobalReachSection = lazy(() =>
   import('../components/homepage/GlobalReachSection').then((module) => ({
@@ -23,7 +26,7 @@ const heroSlides = [
   },
   {
     image:
-      'https://images.unsplash.com/photo-1678784973559-43fb10550343?auto=format&fit=crop&w=1800&q=90',
+      'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?q=80&w=580&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
     imageAlt: 'Pair of gold loafers arranged as a product still life',
   },
   {
@@ -33,7 +36,7 @@ const heroSlides = [
   },
   {
     image:
-      'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=1800&q=90',
+      'https://images.unsplash.com/photo-1539185441755-769473a23570?q=80&w=871&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
     imageAlt: 'White and orange athletic shoes displayed on a box',
   },
   {
@@ -43,7 +46,7 @@ const heroSlides = [
   },
   {
     image:
-      'https://images.unsplash.com/photo-1758542988969-39a10168b2ce?auto=format&fit=crop&w=1800&q=85',
+      'https://images.unsplash.com/photo-1551677399-f38a96cd1bc7?q=80&w=870&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
     imageAlt: 'Minimal black leather handbag against a light background',
   },
 ]
@@ -63,7 +66,7 @@ const categories: Array<{
     description: 'Polished favourites for every kind of day.',
     to: '/shop/womens-shoes',
     image:
-      'https://images.unsplash.com/photo-1593777039023-a0b771b9c104?auto=format&fit=crop&w=1000&q=85',
+      'https://images.unsplash.com/photo-1515347619252-60a4bf4fff4f?q=80&w=885&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
     imageAlt: 'Pair of elegant heeled shoes',
     position: 'center 58%',
   },
@@ -72,7 +75,7 @@ const categories: Array<{
     description: 'Considered styles, from easy days to occasions.',
     to: '/shop/mens-shoes',
     image:
-      'https://images.unsplash.com/photo-1649503376979-25d9ce7df3ea?auto=format&fit=crop&w=1000&q=85',
+      'https://images.unsplash.com/photo-1518894781321-630e638d0742?q=80&w=580&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
     imageAlt: 'Pair of dark leather dress shoes displayed on a counter',
     position: 'center',
   },
@@ -81,7 +84,7 @@ const categories: Array<{
     description: 'Comfort for active days.',
     to: '/shop/sporty-footwear',
     image:
-      'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=1000&q=85',
+      'https://images.unsplash.com/photo-1656085180791-0e634c8bd1e6?q=80&w=346&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
     imageAlt: 'White and orange athletic shoes',
     position: 'center',
   },
@@ -99,7 +102,7 @@ const categories: Array<{
     description: 'Curated shoe-and-handbag pairings.',
     to: '/combos',
     image:
-      'https://images.unsplash.com/photo-1678784973559-43fb10550343?auto=format&fit=crop&w=900&q=85',
+      'https://images.unsplash.com/photo-1712629390041-9cd2a94b2fb3?q=80&w=387&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D',
     imageAlt: 'Gold loafers arranged as a footwear still life',
     secondaryImage:
       'https://images.unsplash.com/photo-1711548244653-72219aa9ac27?auto=format&fit=crop&w=900&q=85',
@@ -111,8 +114,8 @@ const categories: Array<{
     description: 'Explore the latest pieces in the collection.',
     to: '/new-arrivals',
     image:
-      'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=1000&q=85',
-    imageAlt: 'White and orange athletic shoes displayed as a product still life',
+      'https://images.unsplash.com/photo-1585944672394-4c58a015c1fb?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000',
+    imageAlt: 'Person wearing black and white Nike sneakers',
     position: 'center',
   },
 ]
@@ -137,12 +140,17 @@ function FeaturedProductsSection() {
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
+  usePromotionRevalidation(
+    products.map((product) => product.promotionRevalidateAfterMs),
+    () => setRetryCount((count) => count + 1),
+    !isLoading && products.length > 0,
+  )
 
   useEffect(() => {
     const controller = new AbortController()
     Promise.allSettled(
       featuredCategorySlugs.map((slug) =>
-        getProducts(slug, { sort: 'newest' }, controller.signal),
+        getProducts(slug, { sort: 'newest', featured: true }, controller.signal),
       ),
     )
       .then((results) => {
@@ -205,35 +213,45 @@ function FeaturedProductsSection() {
                 </div>
               ))
             : products.map((product) => (
-                <GlareCard key={product.id} className="min-w-0">
-                  <Link to={`/products/${product.slug}`} className="group block focus-visible:outline-offset-4">
-                  <div className="relative aspect-[4/5] overflow-hidden bg-beige">
-                    {product.primaryImage && !product.primaryImage.altText.startsWith('Representative stock photo:') ? (
-                      <img
-                        src={product.primaryImage.location}
-                        alt={product.primaryImage.altText}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
-                        Product photography coming soon
-                      </div>
-                    )}
-                  </div>
-                  <p className="mt-4 text-xs font-medium uppercase tracking-[0.14em] text-mocha">
-                    {product.category.name}
-                  </p>
-                  <h3 className="mt-1 font-display text-lg leading-snug text-brown sm:text-xl">
-                    {product.name}
-                  </h3>
-                  <p className="mt-2 text-sm font-semibold text-brown">
-                    From {formatKes(product.priceFromKes)}
-                  </p>
-                  </Link>
-                </GlareCard>
-              ))}
+    <GlareCard key={product.id} className="min-w-0">
+      <div className="relative">
+        <Link
+          to={`/products/${product.slug}`}
+          className="group block focus-visible:outline-offset-4"
+        >
+          <div className="relative aspect-[4/5] overflow-hidden bg-beige">
+            {product.primaryImage && !product.primaryImage.altText.startsWith('Representative stock photo:') ? (
+              <img
+                src={product.primaryImage.location}
+                alt={product.primaryImage.altText}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              />
+            ) : (
+              <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
+                Product photography coming soon
+              </div>
+            )}
+          </div>
+          <p className="mt-4 text-xs font-medium uppercase tracking-[0.14em] text-mocha">
+            {product.category.name}
+          </p>
+          <h3 className="mt-1 font-display text-lg leading-snug text-brown sm:text-xl">
+            {product.name}
+          </h3>
+          <ProductSummaryPrice product={product} formatPrice={formatKes} />
+        </Link>
+
+        <div className="absolute right-3 top-3 z-10">
+          <WishlistButton
+            productId={product.id}
+            productName={product.name}
+          />
+        </div>
+      </div>
+    </GlareCard>
+  ))}
         </div>
         {loadError && (
           <div role="status" className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-sand/40 pt-4 text-sm text-mocha">
@@ -415,7 +433,7 @@ export function HomePage() {
           aria-label="Explore shoes"
         >
           <img
-            src="https://images.unsplash.com/photo-1727403306309-352c1b135949?auto=format&fit=crop&w=700&q=85"
+            src="https://images.unsplash.com/photo-1519415943484-9fa1873496d4?auto=format&fit=crop&fm=jpg&q=85&w=2000"
             alt="Pair of shoes styled as a product still life"
             loading="lazy"
             decoding="async"
@@ -531,7 +549,7 @@ export function HomePage() {
           <div className="grid grid-cols-2 gap-3 sm:gap-5">
             <div className="group relative aspect-[4/3] overflow-hidden rounded-tl-3xl rounded-br-3xl bg-cream">
               <img
-                src="https://images.unsplash.com/photo-1678784973559-43fb10550343?auto=format&fit=crop&w=900&q=85"
+                src="https://images.unsplash.com/photo-1791161049821-322cf9d6201f?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=3000"
                 alt="Pair of gold loafers styled as a product still life"
                 loading="lazy"
                 decoding="async"

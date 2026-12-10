@@ -137,6 +137,11 @@ public class ProductVariant {
 		this.unitCostKes = unitCostKes;
 	}
 
+	public void adjustStockTo(int stockOnHand) {
+		if (stockOnHand < 0) throw new IllegalArgumentException("Stock cannot be negative.");
+		this.stockOnHand = stockOnHand;
+	}
+
 	public void reserveReadyStock(int quantity) {
 		if (quantity < 0 || quantity > stockOnHand) {
 			throw new IllegalArgumentException("The requested quantity exceeds ready stock.");

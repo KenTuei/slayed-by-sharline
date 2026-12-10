@@ -6,6 +6,9 @@
   --color-sand: #c6ad91;
   --color-mocha: #806750;
   --color-brown: #49372b;
+  --color-espresso: #38271f;
+  --color-ivory: #f5efe5;
+  --color-champagne: #c6a77b;
   --color-charcoal: #222222;
   --color-success: #3f6b54;
   --color-warning: #9b6b2f;
@@ -61,6 +64,36 @@ html {
 
 .bento-grid[data-featured='true'] > :first-child {
   background: color-mix(in srgb, var(--color-beige) 58%, white);
+}
+
+.admin-workspace {
+  padding-bottom: clamp(2rem, 4vw, 4rem);
+}
+
+.admin-workspace :is(input, select, textarea) {
+  border-radius: 0.5rem;
+}
+
+.admin-workspace :is(button, a, input, select, textarea):focus-visible {
+  outline-color: var(--color-champagne);
+}
+
+.admin-workspace table tbody tr:hover {
+  background-color: color-mix(in srgb, var(--color-beige) 28%, transparent);
+}
+
+.admin-page-header h1 {
+  text-wrap: balance;
+}
+
+.admin-overview-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 80rem) {
+  .admin-overview-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (min-width: 40rem) {
@@ -129,4 +162,16 @@ a {
   .home-floating-product {
     animation: none !important;
   }
+}
+@keyframes sbsOfferPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.78; }
+}
+
+.sbs-offer-badge {
+  animation: sbsOfferPulse 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sbs-offer-badge { animation: none; }
 }

@@ -9,6 +9,22 @@ public record ProductVariantResponse(
 		String sizeLabel,
 		String colorName,
 		BigDecimal priceKes,
+		int stockOnHand,
+		boolean active,
 		boolean readyStockAvailable,
-		boolean preorderAvailable) {
+		boolean preorderAvailable,
+		BigDecimal originalPriceKes,
+		boolean onOffer,
+		Long promotionRevalidateAfterMs) {
+	public ProductVariantResponse(UUID id, String sku, String sizeLabel, String colorName,
+			BigDecimal priceKes, int stockOnHand, boolean active, boolean readyStockAvailable,
+			boolean preorderAvailable) {
+		this(id, sku, sizeLabel, colorName, priceKes, stockOnHand, active,
+			readyStockAvailable, preorderAvailable, priceKes, false, null);
+	}
+	public ProductVariantResponse(UUID id, String sku, String sizeLabel, String colorName,
+			BigDecimal priceKes, boolean readyStockAvailable, boolean preorderAvailable) {
+		this(id, sku, sizeLabel, colorName, priceKes, readyStockAvailable ? 1 : 0,
+			true, readyStockAvailable, preorderAvailable, priceKes, false, null);
+	}
 }

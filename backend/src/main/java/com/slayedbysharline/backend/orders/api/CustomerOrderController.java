@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.slayedbysharline.backend.orders.service.CustomerOrderService;
+import com.slayedbysharline.backend.customer.api.CustomerPortalDtos.OrderUpdateResponse;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -46,6 +47,13 @@ public class CustomerOrderController {
 			@AuthenticationPrincipal Jwt jwt,
 			@PathVariable String orderReference) {
 		return orderService.getOrder(customerId(jwt), orderReference);
+	}
+
+	@GetMapping("/{orderReference}/updates")
+	public List<OrderUpdateResponse> customerUpdates(
+			@AuthenticationPrincipal Jwt jwt,
+			@PathVariable String orderReference) {
+		return orderService.getCustomerUpdates(customerId(jwt), orderReference);
 	}
 
 	@PostMapping("/{orderReference}/cancel")

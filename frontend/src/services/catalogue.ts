@@ -16,11 +16,20 @@ export interface ProductSummaryResponse {
   id: string
   slug: string
   name: string
+  shortDescription: string | null
   category: CategoryResponse
   priceFromKes: number
+  priceFromOriginalKes: number
+  priceFromOnOffer: boolean
+  hasPromotionalVariants: boolean
+  promotionRevalidateAfterMs: number | null
+  promotionalPriceFromKes: number | null
+  promotionalPriceFromOriginalKes: number | null
   primaryImage: ProductImageResponse | null
   readyStockAvailable: boolean
   preorderAvailable: boolean
+  newArrival: boolean
+  featured: boolean
 }
 
 export interface ProductVariantResponse {
@@ -29,6 +38,11 @@ export interface ProductVariantResponse {
   sizeLabel: string | null
   colorName: string | null
   priceKes: number
+  originalPriceKes: number
+  onOffer: boolean
+  promotionRevalidateAfterMs: number | null
+  stockOnHand: number
+  active: boolean
   readyStockAvailable: boolean
   preorderAvailable: boolean
 }
@@ -36,6 +50,12 @@ export interface ProductVariantResponse {
 export interface ProductDetailResponse {
   product: ProductSummaryResponse
   description: string
+  material: string | null
+  productColour: string | null
+  design: string | null
+  fit: string | null
+  occasion: string | null
+  careInstructions: string | null
   images: ProductImageResponse[]
   variants: ProductVariantResponse[]
 }
@@ -66,6 +86,8 @@ export interface ProductFilters {
   availability?: string
   sort?: string
   page?: string
+  featured?: boolean
+  newArrival?: boolean
 }
 
 export class CatalogueApiError extends Error {
@@ -90,7 +112,7 @@ async function getJson<T>(
   let response: Response
 
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, { signal })
+    response = await fetch(`${apiBaseUrl}${path}`, { signal, cache: 'no-store' })
   } catch {
     if (signal.aborted) {
       throw new DOMException('The request was cancelled.', 'AbortError')
@@ -155,6 +177,8 @@ export function getProducts(
   if (categorySlug) {
     query.set('category', categorySlug)
   }
+  if (filters.featured !== undefined) query.set('featured', String(filters.featured))
+  if (filters.newArrival !== undefined) query.set('newArrival', String(filters.newArrival))
   for (const key of [
     'search',
     'color',

@@ -1,4 +1,5 @@
 import { getApiUrl, getCsrfToken } from './api'
+import { normalizeAdminProduct } from './admin-product-display'
 import type { CustomerOrder } from './cart'
 
 export interface AdminOverview {
@@ -86,7 +87,14 @@ export interface AdminStaffFields {
   password: string
 }
 
-export type AdminProductStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE'
+export type AdminProductStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED'
+
+export interface AdminProductImage {
+  id: string
+  location: string
+  altText: string
+  displayOrder: number
+}
 
 export interface AdminProductVariant {
   id: string
@@ -98,6 +106,7 @@ export interface AdminProductVariant {
   stockOnHand: number
   preorderEnabled: boolean
   active: boolean
+  stockAdjustmentReason?: string
 }
 
 export interface AdminProduct {
@@ -105,7 +114,17 @@ export interface AdminProduct {
   slug: string
   name: string
   description: string
+  shortDescription: string | null
+  material: string | null
+  productColour: string | null
+  design: string | null
+  fit: string | null
+  occasion: string | null
+  careInstructions: string | null
   status: AdminProductStatus
+  newArrival: boolean
+  featured: boolean
+  storefrontVisible: boolean
   category: {
     id: string
     slug: string
@@ -113,6 +132,14 @@ export interface AdminProduct {
     displayOrder: number
   }
   variants: AdminProductVariant[]
+  images: AdminProductImage[]
+  priceFromKes: number | null
+  totalAvailableStock: number
+}
+
+type AdminProductPayload = Omit<AdminProduct, 'images' | 'variants'> & {
+  images?: AdminProductImage[] | null
+  variants?: AdminProductVariant[] | null
 }
 
 export interface AdminProductFields {
@@ -120,6 +147,16 @@ export interface AdminProductFields {
   slug: string
   description: string
   categorySlug: string
+  shortDescription?: string | null
+  material?: string | null
+  productColour?: string | null
+  design?: string | null
+  fit?: string | null
+  occasion?: string | null
+  careInstructions?: string | null
+  newArrival?: boolean
+  featured?: boolean
+  storefrontVisible?: boolean
 }
 
 export interface AdminProductVariantFields {
@@ -131,12 +168,16 @@ export interface AdminProductVariantFields {
   stockOnHand: number
   preorderEnabled: boolean
   active: boolean
+  stockAdjustmentReason?: string | null
 }
 
 export class AdminApiError extends Error {
-  constructor(message: string) {
+  readonly status?: number
+
+  constructor(message: string, status?: number) {
     super(message)
     this.name = 'AdminApiError'
+    this.status = status
   }
 }
 
@@ -164,6 +205,7 @@ async function requestJson<T>(
   path: string,
   method = 'GET',
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -179,6 +221,7 @@ async function requestJson<T>(
       credentials: 'include',
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     })
   } catch {
     throw new AdminApiError(
@@ -197,7 +240,7 @@ async function requestJson<T>(
     } catch {
       message = 'We could not complete this admin request. Please try again.'
     }
-    throw new AdminApiError(message)
+    throw new AdminApiError(message, response.status)
   }
 
   try {
@@ -446,13 +489,31 @@ export function createAdminStaff(staff: AdminStaffFields): Promise<AdminStaff> {
 }
 
 export function getAdminProducts(): Promise<AdminProduct[]> {
-  return requestJson('/api/admin/products')
+  return requestJson<AdminProductPayload[]>('/api/admin/products').then((products) => {
+    if (!Array.isArray(products)) {
+      throw new AdminApiError('The product API returned an invalid list.')
+    }
+    return products.map(normalizeAdminProduct)
+  })
+}
+
+export function getLowStockThreshold(): Promise<number> {
+  return requestJson('/api/admin/products/inventory-settings/low-stock-threshold')
+}
+
+export function updateLowStockThreshold(threshold: number): Promise<number> {
+  return requestJson('/api/admin/products/inventory-settings/low-stock-threshold', 'PATCH', { threshold })
+}
+
+export function getAdminProductPreview(slug: string, signal?: AbortSignal): Promise<import('./catalogue').ProductDetailResponse> {
+  return requestJson(`/api/admin/products/preview?slug=${encodeURIComponent(slug)}`, 'GET', undefined, signal)
 }
 
 export function createAdminProduct(
   product: AdminProductFields,
 ): Promise<AdminProduct> {
-  return requestJson('/api/admin/products', 'POST', product)
+  return requestJson<AdminProductPayload>('/api/admin/products', 'POST', product)
+    .then(normalizeAdminProduct)
 }
 
 export function updateAdminProduct(
@@ -460,22 +521,22 @@ export function updateAdminProduct(
   product: AdminProductFields,
   status: AdminProductStatus,
 ): Promise<AdminProduct> {
-  return requestJson(
+  return requestJson<AdminProductPayload>(
     `/api/admin/products/${encodeURIComponent(productId)}`,
     'PUT',
     { product, status },
-  )
+  ).then(normalizeAdminProduct)
 }
 
 export function createAdminProductVariant(
   productId: string,
   variant: AdminProductVariantFields,
 ): Promise<AdminProduct> {
-  return requestJson(
+  return requestJson<AdminProductPayload>(
     `/api/admin/products/${encodeURIComponent(productId)}/variants`,
     'POST',
     variant,
-  )
+  ).then(normalizeAdminProduct)
 }
 
 export function updateAdminProductVariant(
@@ -483,9 +544,9 @@ export function updateAdminProductVariant(
   variantId: string,
   variant: AdminProductVariantFields,
 ): Promise<AdminProduct> {
-  return requestJson(
+  return requestJson<AdminProductPayload>(
     `/api/admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`,
     'PUT',
     variant,
-  )
+  ).then(normalizeAdminProduct)
 }

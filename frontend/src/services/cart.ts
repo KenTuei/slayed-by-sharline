@@ -28,6 +28,7 @@ export interface CartLine {
   preorderQuantity: number
   availability: CartAvailability
   message: string
+  promotionRevalidateAfterMs?: number | null
 }
 
 export interface Cart {
@@ -77,6 +78,12 @@ export interface CustomerOrder extends DeliveryDetails {
   items: OrderItem[]
 }
 
+export interface CustomerOrderUpdate {
+  fromStatus: OrderStatus | null
+  toStatus: OrderStatus
+  changedAt: string
+}
+
 export class CartApiError extends Error {
   readonly status: number
 
@@ -108,6 +115,7 @@ async function request<T>(
     response = await fetch(getApiUrl(path), {
       method,
       credentials: 'include',
+      cache: 'no-store',
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
@@ -176,6 +184,10 @@ export function placeOrder(details: DeliveryDetails): Promise<CustomerOrder> {
 
 export function getCustomerOrders(): Promise<CustomerOrder[]> {
   return request('/api/orders')
+}
+
+export function getCustomerOrderUpdates(orderReference: string): Promise<CustomerOrderUpdate[]> {
+  return request(`/api/orders/${encodeURIComponent(orderReference)}/updates`)
 }
 
 export function cancelCustomerOrder(orderReference: string): Promise<CustomerOrder> {

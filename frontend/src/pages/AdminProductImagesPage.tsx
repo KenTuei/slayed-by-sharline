@@ -17,6 +17,7 @@ import {
   sortProductImages,
   validateProductImageSelection,
 } from '../services/product-image-rules'
+import { AdminPageHeader } from '../components/admin/AdminPageHeader'
 
 const MAX_IMAGES = MAX_PRODUCT_IMAGES
 const STOCK_PHOTO_PREFIX = 'Representative stock photo:'
@@ -29,12 +30,12 @@ function getErrorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'We could not complete that image update.'
 }
 
-export function AdminProductImagesPage() {
+export function AdminProductImagesPage({ embedded = false, product }: { embedded?: boolean; product?: AdminProduct }) {
   const [products, setProducts] = useState<AdminProduct[]>([])
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null)
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(product?.id ?? null)
   const [images, setImages] = useState<ProductImage[]>([])
-  const [isLoadingProducts, setIsLoadingProducts] = useState(true)
-  const [isLoadingImages, setIsLoadingImages] = useState(false)
+  const [isLoadingProducts, setIsLoadingProducts] = useState(!embedded)
+  const [isLoadingImages, setIsLoadingImages] = useState(Boolean(embedded && product?.id))
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
@@ -47,16 +48,20 @@ export function AdminProductImagesPage() {
   const [reordering, setReordering] = useState(false)
   const [reorderDraft, setReorderDraft] = useState<string[]>([])
   const [searchTerm, setSearchTerm] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const { productId } = useParams<{ productId: string }>()
+  const { productId: routeProductId } = useParams<{ productId: string }>()
+  const productId = embedded ? product?.id : routeProductId
 
   const selectedProduct =
-    products.find((product) => product.id === selectedProductId) ?? null
+    product ?? products.find((item) => item.id === selectedProductId) ?? null
+  const categories = Array.from(new Map(products.map((product) => [product.category.slug, product.category.name])))
   const visibleProducts = products.filter((product) => {
     const query = searchTerm.trim().toLowerCase()
-    return !query || product.name.toLowerCase().includes(query) ||
+    const matchesSearch = !query || product.name.toLowerCase().includes(query) ||
       product.category.name.toLowerCase().includes(query) ||
       product.variants.some((variant) => variant.sku.toLowerCase().includes(query))
+    return matchesSearch && (!categoryFilter || product.category.slug === categoryFilter)
   })
   const displayImages = reordering
     ? reorderDraft.map((id) => images.find((image) => image.id === id)).filter((image): image is ProductImage => Boolean(image))
@@ -64,6 +69,9 @@ export function AdminProductImagesPage() {
 
   useEffect(() => {
     let active = true
+    if (embedded) {
+      return () => { active = false }
+    }
     getAdminProducts()
       .then((loadedProducts) => {
         if (active) setProducts(loadedProducts)
@@ -81,7 +89,7 @@ export function AdminProductImagesPage() {
     return () => {
       active = false
     }
-  }, [productId])
+  }, [productId, embedded, product?.id])
 
   useEffect(() => () => {
     previewUrls.current.forEach((url) => URL.revokeObjectURL(url))
@@ -272,22 +280,9 @@ export function AdminProductImagesPage() {
   const remainingSlots = Math.max(0, MAX_IMAGES - occupiedSlots)
 
   return (
-    <section className="py-10 sm:px-6 sm:py-12">
-      <PageContainer>
-        <div className="flex flex-wrap items-end justify-between gap-5 border-b border-sand/50 pb-8">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-              Product images
-            </p>
-            <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
-              Product photography
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
-              Upload up to five photographs per product. The first image is used as the
-              product card cover; all images appear in the product detail gallery.
-            </p>
-          </div>
-        </div>
+    <section className={embedded ? 'mt-6' : 'py-10 sm:px-6 sm:py-12'}>
+      <PageContainer className={embedded ? '!max-w-none !px-0' : ''}>
+        {!embedded && <AdminPageHeader eyebrow="Product images" title="Product photography" description="Upload up to five photographs per product. The first image is used as the product card cover; all images appear in the product detail gallery." />}
 
         {error && (
           <div
@@ -316,14 +311,14 @@ export function AdminProductImagesPage() {
           </p>
         )}
 
-        <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(17rem,0.75fr)_minmax(0,1.5fr)]">
-          <section aria-labelledby="product-list-title">
+        <div className="mt-7 grid gap-6">
+          {!embedded && <section aria-labelledby="product-list-title" className="admin-surface rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-4 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <h2 id="product-list-title" className="font-display text-2xl text-brown">
                 Catalogue
               </h2>
               <span className="text-xs text-mocha">
-                {products.length} {products.length === 1 ? 'product' : 'products'}
+                {visibleProducts.length} of {products.length} products
               </span>
             </div>
             <label className="mt-4 block text-sm text-mocha">
@@ -333,9 +328,13 @@ export function AdminProductImagesPage() {
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
                 placeholder="Search catalogue"
-                className="mt-2 min-h-11 w-full border border-sand/70 bg-white px-3 text-sm text-brown placeholder:text-mocha/60"
+                className="mt-2 min-h-11 w-full rounded-lg border border-[#dfd0bf] bg-white px-3 text-sm text-brown placeholder:text-mocha/60"
               />
             </label>
+            <div className="mt-4 flex flex-wrap gap-2" aria-label="Filter products by category">
+              <button type="button" onClick={() => setCategoryFilter('')} aria-pressed={!categoryFilter} className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors ${!categoryFilter ? 'border-[#38271f] bg-[#38271f] text-[#f5efe5]' : 'border-[#dfd0bf] bg-white text-[#6f5b4d] hover:bg-[#f8f3ec]'}`}>All categories</button>
+              {categories.map(([slug, name]) => <button key={slug} type="button" onClick={() => setCategoryFilter(slug)} aria-pressed={categoryFilter === slug} className={`min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors ${categoryFilter === slug ? 'border-[#38271f] bg-[#38271f] text-[#f5efe5]' : 'border-[#dfd0bf] bg-white text-[#6f5b4d] hover:bg-[#f8f3ec]'}`}>{name}</button>)}
+            </div>
             {isLoadingProducts ? (
               <p role="status" className="py-10 text-sm text-mocha">
                 Loading products…
@@ -346,9 +345,9 @@ export function AdminProductImagesPage() {
                 uploading images.
               </div>
             ) : visibleProducts.length === 0 ? (
-              <p className="mt-4 border-y border-sand/50 p-4 text-sm text-mocha">No products match that search.</p>
+              <p className="mt-4 rounded-xl border border-[#eadfd2] bg-[#f8f3ec] p-4 text-sm text-mocha">No products match these filters.</p>
             ) : (
-              <ul className="mt-4 divide-y divide-sand/40 border-y border-sand/50">
+              <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
                 {visibleProducts.map((product) => (
                   <li key={product.id}>
                     <button
@@ -358,29 +357,32 @@ export function AdminProductImagesPage() {
                       aria-current={
                         product.id === selectedProductId ? 'true' : undefined
                       }
-                      className={`w-full px-3 py-4 text-left transition-colors ${
+                      className={`group w-full overflow-hidden rounded-xl border text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a77b] ${
                         product.id === selectedProductId
-                          ? 'bg-beige/60'
-                          : 'hover:bg-white/60'
+                          ? 'border-[#b29269] bg-[#f8f3ec] shadow-[0_8px_24px_rgba(56,39,31,0.12)] ring-1 ring-[#c6a77b]/35'
+                          : 'border-[#eadfd2] bg-white hover:-translate-y-0.5 hover:border-[#c6a77b] hover:shadow-[0_10px_26px_rgba(56,39,31,0.08)]'
                       }`}
                     >
-                      <span className="flex items-start justify-between gap-3">
-                        <span className="font-semibold text-brown">
+                      {product.images[0] ? <img src={product.images[0].location} alt={product.name} loading="lazy" className="aspect-[4/3] w-full bg-[#eee5da] object-cover" /> : <span role="img" aria-label="Missing product image" className="grid aspect-[4/3] w-full place-items-center bg-[#eee5da] px-1 text-center text-[0.62rem] font-semibold uppercase tracking-[0.15em] text-[#806b5b]">Missing image</span>}
+                      <span className="block p-3">
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="line-clamp-2 min-h-10 font-semibold text-brown">
                           {product.name}
                         </span>
-                        <span className="shrink-0 border border-sand/70 px-2 py-1 text-[0.65rem] font-semibold uppercase tracking-wide text-mocha">
+                        <span className="shrink-0 rounded-full border border-[#dfd0bf] bg-[#f8f3ec] px-2 py-1 text-[0.58rem] font-semibold uppercase tracking-wide text-[#6f5b4d]">
                           {product.status.toLowerCase()}
                         </span>
                       </span>
-                      <span className="mt-1 block text-xs text-mocha">
+                      <span className="mt-1 block truncate text-xs text-mocha">
                         {product.category.name}
+                      </span>
                       </span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
-          </section>
+          </section>}
 
           <div className="min-w-0">
             {!selectedProduct ? (
@@ -396,7 +398,7 @@ export function AdminProductImagesPage() {
               </div>
             ) : (
               <>
-                <div className="mb-6 border border-sand/50 bg-white/60 p-5 sm:p-7">
+                <div className="admin-surface mb-6 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-7">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-mocha">
@@ -406,7 +408,8 @@ export function AdminProductImagesPage() {
                         Photographs
                       </h2>
                     </div>
-                    <div className="flex items-end gap-3">
+                    <div className="flex flex-wrap items-end gap-3">
+                      <a href={`/products/${encodeURIComponent(selectedProduct.slug)}?adminPreview=1`} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center rounded-lg border border-[#d8c8b6] px-3 text-xs font-semibold text-[#49372b] hover:bg-[#f2e9de] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a77b]">Preview storefront</a>
                       <span className="text-xs font-semibold text-mocha">
                         {occupiedSlots} of {MAX_IMAGES} slots used
                       </span>
@@ -462,7 +465,7 @@ export function AdminProductImagesPage() {
                 {remainingSlots > 0 && (
                   <section
                     aria-labelledby="upload-title"
-                    className="mt-6 border border-sand/50 bg-white/60 p-5 sm:p-7"
+                    className="admin-surface mt-6 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-7"
                   >
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-mocha">
@@ -566,7 +569,7 @@ export function AdminProductImagesPage() {
                 {images.length > 0 && (
                   <section
                     aria-labelledby="manage-title"
-                    className="mt-6 border border-sand/50 bg-white/60 p-5 sm:p-7"
+                    className="admin-surface mt-6 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-7"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
