@@ -9,6 +9,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,11 +27,17 @@ import com.slayedbysharline.backend.orders.api.PlaceOrderRequest;
 import com.slayedbysharline.backend.orders.domain.CustomerOrder;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderItem;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderStatus;
+import com.slayedbysharline.backend.customer.api.CustomerPortalDtos.OrderUpdateResponse;
+import com.slayedbysharline.backend.orders.persistence.CustomerOrderStatusHistoryRepository;
 import com.slayedbysharline.backend.orders.domain.OrderFulfillmentType;
 import com.slayedbysharline.backend.orders.persistence.CustomerOrderRepository;
 
 @Service
 public class CustomerOrderService {
+	@Autowired(required = false)
+	private CustomerOrderStatusHistoryRepository statusHistoryRepository;
+	@Autowired(required = false)
+	private com.slayedbysharline.backend.operations.service.OperationsOfferService offerService;
 
 	private final CustomerCartRepository cartRepository;
 	private final CustomerOrderRepository orderRepository;
@@ -71,7 +79,8 @@ public class CustomerOrderService {
 		for (CustomerCartItem cartItem : cartItems) {
 			ProductVariant variant = variants.get(cartItem.getVariant().getId());
 			if (variant == null || !variant.isActive()
-					|| variant.getProduct().getStatus() != ProductStatus.ACTIVE) {
+					|| variant.getProduct().getStatus() != ProductStatus.ACTIVE
+					|| !variant.getProduct().isStorefrontVisible()) {
 				throw new ResponseStatusException(
 					HttpStatus.CONFLICT,
 					"An item in your shopping bag is no longer available");
@@ -92,22 +101,23 @@ public class CustomerOrderService {
 			}
 
 			variant.reserveReadyStock(readyQuantity);
+			BigDecimal sellingPrice = offerService == null ? variant.getPriceKes() : offerService.discountedPrice(variant, java.time.Instant.now());
 			if (readyQuantity > 0) {
 				order.addItem(new CustomerOrderItem(
 					variant,
 					OrderFulfillmentType.READY_STOCK,
 					readyQuantity,
-					variant.getPriceKes()));
+					sellingPrice));
 			}
 			if (preorderQuantity > 0) {
 				order.addItem(new CustomerOrderItem(
 					variant,
 					OrderFulfillmentType.PREORDER,
 					preorderQuantity,
-					variant.getPriceKes()));
+					sellingPrice));
 			}
 			subtotal = subtotal.add(
-				variant.getPriceKes().multiply(BigDecimal.valueOf(quantity)));
+				sellingPrice.multiply(BigDecimal.valueOf(quantity)));
 		}
 
 		order.setItemSubtotalKes(subtotal);
@@ -131,6 +141,19 @@ public class CustomerOrderService {
 			.orElseThrow(() -> new ResponseStatusException(
 				HttpStatus.NOT_FOUND,
 				"Order not found"));
+	}
+
+	@Transactional(readOnly = true)
+	public List<OrderUpdateResponse> getCustomerUpdates(UUID customerId, String orderReference) {
+		CustomerOrder order = orderRepository.findByOrderReferenceAndCustomer_Id(orderReference, customerId)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+		if (statusHistoryRepository == null) return List.of();
+		return statusHistoryRepository.findAllByOrder_IdOrderByChangedAtAsc(order.getId()).stream()
+			.map(update -> new OrderUpdateResponse(
+				update.getFromStatus() == null ? null : update.getFromStatus().name(),
+				update.getToStatus().name(),
+				update.getChangedAt()))
+			.toList();
 	}
 
 	@Transactional

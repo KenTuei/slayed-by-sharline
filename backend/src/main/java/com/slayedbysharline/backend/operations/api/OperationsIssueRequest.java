@@ -1,0 +1,1 @@
+package com.slayedbysharline.backend.operations.api;import jakarta.validation.constraints.*;public record OperationsIssueRequest(String orderReference,@NotBlank @Size(max=180) String title,@NotBlank @Size(max=2000) String details){}

@@ -11,6 +11,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,6 +24,7 @@ import com.slayedbysharline.backend.cart.api.CartLineResponse;
 import com.slayedbysharline.backend.cart.api.CartMergeRequest;
 import com.slayedbysharline.backend.cart.api.CartPreviewRequest;
 import com.slayedbysharline.backend.cart.api.CartResponse;
+import com.slayedbysharline.backend.catalogue.storage.ImageStorageService;
 import com.slayedbysharline.backend.cart.domain.CustomerCart;
 import com.slayedbysharline.backend.cart.domain.CustomerCartItem;
 import com.slayedbysharline.backend.cart.domain.CustomerCartMerge;
@@ -37,6 +39,8 @@ import com.slayedbysharline.backend.catalogue.persistence.ProductVariantReposito
 
 @Service
 public class CustomerCartService {
+	@Autowired(required = false)
+	private com.slayedbysharline.backend.operations.service.OperationsOfferService offerService;
 
 	public static final int MAX_LINE_QUANTITY = 99;
 
@@ -45,18 +49,20 @@ public class CustomerCartService {
 	private final UserAccountRepository userAccountRepository;
 	private final ProductVariantRepository variantRepository;
 	private final ProductImageRepository imageRepository;
-
+	private final ImageStorageService imageStorageService;
 	public CustomerCartService(
 			CustomerCartRepository cartRepository,
 			CustomerCartMergeRepository mergeRepository,
 			UserAccountRepository userAccountRepository,
 			ProductVariantRepository variantRepository,
-			ProductImageRepository imageRepository) {
+			ProductImageRepository imageRepository,
+			ImageStorageService imageStorageService) {
 		this.cartRepository = cartRepository;
 		this.mergeRepository = mergeRepository;
 		this.userAccountRepository = userAccountRepository;
 		this.variantRepository = variantRepository;
 		this.imageRepository = imageRepository;
+		this.imageStorageService = imageStorageService;
 	}
 
 	@Transactional(readOnly = true)
@@ -183,7 +189,8 @@ public class CustomerCartService {
 			.orElseThrow(() -> new ResponseStatusException(
 				HttpStatus.NOT_FOUND,
 				"Product option not found"));
-		if (!variant.isActive() || variant.getProduct().getStatus() != ProductStatus.ACTIVE) {
+		if (!variant.isActive() || variant.getProduct().getStatus() != ProductStatus.ACTIVE
+				|| !variant.getProduct().isStorefrontVisible()) {
 			throw new ResponseStatusException(
 				HttpStatus.CONFLICT,
 				"This product option is no longer available");
@@ -231,10 +238,16 @@ public class CustomerCartService {
 			: imageRepository
 				.findAllByProduct_IdInOrderByProduct_IdAscDisplayOrderAsc(productIds)
 				.stream()
+				.filter(image -> !image.getAltText()
+				        .startsWith(ProductImage.LEGACY_PLACEHOLDER_ALT_PREFIX))
 				.collect(Collectors.toMap(
 					image -> image.getProduct().getId(),
 					Function.identity(),
 					(first, ignored) -> first));
+		java.time.Instant pricingTime = java.time.Instant.now();
+		Map<UUID, com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote> quotes = offerService == null
+			? variants.values().stream().collect(Collectors.toMap(ProductVariant::getId, variant -> new com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote(variant.getPriceKes(), variant.getPriceKes(), false, null)))
+			: offerService.priceQuotes(variants.values(), pricingTime);
 
 		List<CartLineResponse> lines = new ArrayList<>();
 		BigDecimal subtotal = BigDecimal.ZERO;
@@ -248,7 +261,8 @@ public class CustomerCartService {
 			}
 			Product product = variant.getProduct();
 			boolean productAvailable = variant.isActive()
-				&& product.getStatus() == ProductStatus.ACTIVE;
+				&& product.getStatus() == ProductStatus.ACTIVE
+				&& product.isStorefrontVisible();
 			CartAvailability availability = getAvailability(variant, item.quantity(), productAvailable);
 			int readyQuantity = productAvailable
 				? Math.min(item.quantity(), variant.getStockOnHand())
@@ -257,7 +271,8 @@ public class CustomerCartService {
 				? item.quantity() - readyQuantity
 				: 0;
 			ProductImage image = imagesByProduct.get(product.getId());
-			BigDecimal unitPrice = productAvailable ? variant.getPriceKes() : null;
+			var quote = quotes.get(variant.getId());
+			BigDecimal unitPrice = productAvailable ? quote.sellingPriceKes() : null;
 			BigDecimal lineTotal = unitPrice == null
 				? null
 				: unitPrice.multiply(BigDecimal.valueOf(item.quantity()));
@@ -273,7 +288,7 @@ public class CustomerCartService {
 				item.variantId().toString(),
 				product.getSlug(),
 				product.getName(),
-				image == null ? null : image.getImageLocation(),
+				image == null ? null : imageStorageService.getUrl(image.getImageLocation()),
 				image == null ? null : image.getAltText(),
 				variant.getSizeLabel(),
 				variant.getColorName(),
@@ -283,7 +298,8 @@ public class CustomerCartService {
 				readyQuantity,
 				preorderQuantity,
 				availability,
-				messageFor(availability)));
+				messageFor(availability),
+				productAvailable ? quote.revalidateAfterMs() : null));
 		}
 		return new CartResponse(List.copyOf(lines), subtotal, canCheckout);
 	}

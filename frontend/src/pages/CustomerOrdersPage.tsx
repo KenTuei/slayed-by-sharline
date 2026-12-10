@@ -6,9 +6,10 @@ import { OrderTimeline } from '../components/ui/OrderTimeline'
 import { StatefulButton } from '../components/ui/StatefulButton'
 import {
   cancelCustomerOrder,
+  getCustomerOrderUpdates,
   getCustomerOrders,
 } from '../services/cart'
-import type { CustomerOrder } from '../services/cart'
+import type { CustomerOrder, CustomerOrderUpdate } from '../services/cart'
 
 const orderStatusLabels: Record<CustomerOrder['status'], string> = {
   PENDING_CONFIRMATION: 'Pending confirmation',
@@ -35,8 +36,18 @@ function formatDate(value: string) {
   }).format(new Date(value))
 }
 
+async function fetchOrdersAndUpdates() {
+  const currentOrders = await getCustomerOrders()
+  const histories = await Promise.all(currentOrders.map(async (order) => [
+    order.orderReference,
+    await getCustomerOrderUpdates(order.orderReference),
+  ] as const))
+  return { currentOrders, currentUpdates: Object.fromEntries(histories) }
+}
+
 export function CustomerOrdersPage() {
   const [orders, setOrders] = useState<CustomerOrder[]>([])
+  const [updates, setUpdates] = useState<Record<string, CustomerOrderUpdate[]>>({})
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
   const [cancelPrompt, setCancelPrompt] = useState<string | null>(null)
@@ -45,8 +56,9 @@ export function CustomerOrdersPage() {
 
   const loadOrders = useCallback(async () => {
     try {
-      const currentOrders = await getCustomerOrders()
+      const { currentOrders, currentUpdates } = await fetchOrdersAndUpdates()
       setOrders(currentOrders)
+      setUpdates(currentUpdates)
       setError('')
     } catch (loadError: unknown) {
       setError(
@@ -61,30 +73,14 @@ export function CustomerOrdersPage() {
 
   useEffect(() => {
     let active = true
-    const load = async () => {
-      try {
-        const currentOrders = await getCustomerOrders()
-        if (active) {
-          setOrders(currentOrders)
-          setError('')
-        }
-      } catch (loadError: unknown) {
-        if (active) {
-          setError(
-            loadError instanceof Error
-              ? loadError.message
-              : 'We could not load your order history.',
-          )
-        }
-      } finally {
-        if (active) setIsLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      active = false
-    }
-  }, [])
+    fetchOrdersAndUpdates().then(({ currentOrders, currentUpdates }) => {
+      if (active) { setOrders(currentOrders); setUpdates(currentUpdates); setError('') }
+    }).catch((loadError: unknown) => {
+      if (active) setError(loadError instanceof Error ? loadError.message : 'We could not load your order history.')
+    }).finally(() => { if (active) setIsLoading(false) })
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void loadOrders() }, 30_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [loadOrders])
 
   const cancelOrder = async (reference: string) => {
     setBusyReference(reference)
@@ -174,6 +170,12 @@ export function CustomerOrdersPage() {
 
                 <OrderTimeline status={order.status} />
 
+                <div className="mb-4 rounded-lg bg-[#f7f0e7] px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#806b5b]">Tracking updates</p>
+                  {updates[order.orderReference]?.length ? <ol className="mt-3 space-y-3">{updates[order.orderReference].map((update, index) => <li key={`${update.changedAt}-${index}`} className="flex gap-3 text-sm"><span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-[#c6a77b]"/><span><strong className="font-semibold text-[#49372b]">{orderStatusLabels[update.toStatus]}</strong><span className="mt-0.5 block text-xs text-[#806b5b]">{formatDate(update.changedAt)}</span></span></li>)}</ol> : <p className="mt-2 text-xs leading-5 text-[#806b5b]">Your latest status is {orderStatusLabels[order.status]}. Updates will appear here as your order progresses.</p>}
+                  <p className="mt-3 text-[0.65rem] text-[#806b5b]">Updates refresh automatically while this page is open.</p>
+                </div>
+
                 <ul className="divide-y divide-sand/30">
                   {order.items.map((item, index) => (
                     <li
@@ -190,8 +192,9 @@ export function CustomerOrdersPage() {
                           <span className="ml-2 text-xs text-mocha">Pre-order</span>
                         )}
                       </span>
-                      <span className="font-medium text-brown">
+                      <span className="text-right font-medium text-brown">
                         {formatKes(item.lineTotalKes)}
+                        <span className="mt-1 block text-xs font-normal text-mocha">{formatKes(item.unitPriceKes)} × {item.quantity}</span>
                       </span>
                     </li>
                   ))}
@@ -199,13 +202,12 @@ export function CustomerOrdersPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-4 border-t border-sand/40 pt-4">
                   <div className="text-sm">
-                    <span className="text-mocha">Items subtotal </span>
-                    <span className="font-semibold text-brown">
-                      {formatKes(order.itemSubtotalKes)}
-                    </span>
-                    <p className="mt-1 text-xs text-mocha">
-                      Delivery fee and final total are pending confirmation.
-                    </p>
+                    <div className="flex flex-wrap gap-x-5 gap-y-1">
+                      <span><span className="text-mocha">Items subtotal </span><span className="font-semibold text-brown">{formatKes(order.itemSubtotalKes)}</span></span>
+                      {order.deliveryFeeKes !== null && <span><span className="text-mocha">Delivery </span><span className="font-semibold text-brown">{formatKes(order.deliveryFeeKes)}</span></span>}
+                      {order.orderTotalKes !== null && <span><span className="text-mocha">Order total </span><span className="font-semibold text-brown">{formatKes(order.orderTotalKes)}</span></span>}
+                    </div>
+                    {order.orderTotalKes === null && <p className="mt-1 text-xs text-mocha">Delivery fee and final total are confirmed by the team before order confirmation.</p>}
                   </div>
                   {order.status === 'PENDING_CONFIRMATION' && (
                     <button

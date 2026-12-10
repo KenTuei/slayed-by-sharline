@@ -26,6 +26,7 @@ import com.slayedbysharline.backend.auth.domain.UserRole;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
 import com.slayedbysharline.backend.catalogue.domain.ProductStatus;
 import com.slayedbysharline.backend.catalogue.persistence.ProductCategoryRepository;
+import com.slayedbysharline.backend.catalogue.persistence.InventoryAdjustmentRepository;
 
 @SpringBootTest
 @EnabledIfEnvironmentVariable(
@@ -47,6 +48,9 @@ class AdminProductPostgresIntegrationTest {
 
 	@Autowired
 	private UserAccountRepository userAccountRepository;
+
+	@Autowired
+	private InventoryAdjustmentRepository inventoryAdjustmentRepository;
 
 	@Test
 	@Transactional
@@ -106,15 +110,28 @@ class AdminProductPostgresIntegrationTest {
 			.findBySlugAndActiveTrue("womens-shoes")
 			.orElseThrow();
 		String token = UUID.randomUUID().toString();
+		UserAccount administrator = userAccountRepository.saveAndFlush(new UserAccount(
+			"Inventory Administrator", "inventory-admin-" + token + "@example.test",
+			"test-password-hash", UserRole.ADMIN));
 		AdminProductRequest productRequest = new AdminProductRequest(
 			"Admin integration product",
 			"admin-integration-" + token,
 			"Temporary admin integration-test product.",
-			category.getSlug());
+			category.getSlug(),
+			"Approved short copy",
+			null, "Mocha", null, null, null, null,
+			true, true, true);
 
 		var draft = adminProductService.createProduct(productRequest);
 		assertThat(draft.status()).isEqualTo(ProductStatus.DRAFT);
+		assertThat(draft.shortDescription()).isEqualTo("Approved short copy");
+		assertThat(draft.newArrival()).isTrue();
+		assertThat(draft.featured()).isTrue();
+		assertThat(draft.storefrontVisible()).isTrue();
 		assertThat(draft.variants()).isEmpty();
+		assertThat(adminProductService.lowStockThreshold()).isEqualTo(5);
+		assertThat(adminProductService.updateLowStockThreshold(2)).isEqualTo(2);
+		assertThat(adminProductService.lowStockThreshold()).isEqualTo(2);
 		assertThatThrownBy(() -> adminProductService.updateProduct(
 				draft.id(),
 				new AdminProductUpdateRequest(productRequest, ProductStatus.ACTIVE)))
@@ -133,7 +150,9 @@ class AdminProductPostgresIntegrationTest {
 				new BigDecimal("800.00"),
 				5,
 				true,
-				true));
+				true,
+				"Initial approved stock"),
+			administrator.getId());
 		assertThat(createdVariant.variants()).singleElement()
 			.satisfies(variant -> {
 				assertThat(variant.stockOnHand()).isEqualTo(5);
@@ -157,12 +176,24 @@ class AdminProductPostgresIntegrationTest {
 				new BigDecimal("800.00"),
 				3,
 				false,
-				true));
+				true,
+				"Cycle count correction"),
+			administrator.getId());
 		assertThat(updated.variants()).singleElement()
 			.satisfies(variant -> {
 				assertThat(variant.priceKes()).isEqualByComparingTo("1400.00");
 				assertThat(variant.unitCostKes()).isEqualByComparingTo("800.00");
 				assertThat(variant.stockOnHand()).isEqualTo(3);
+			});
+		assertThat(inventoryAdjustmentRepository.findTop50ByVariant_IdOrderByAdjustedAtDesc(
+			createdVariant.variants().getFirst().id()))
+			.hasSize(2)
+			.first()
+			.satisfies(adjustment -> {
+				assertThat(adjustment.getPreviousStock()).isEqualTo(5);
+				assertThat(adjustment.getNewStock()).isEqualTo(3);
+				assertThat(adjustment.getReason()).isEqualTo("Cycle count correction");
+				assertThat(adjustment.getAdjustedBy().getId()).isEqualTo(administrator.getId());
 			});
 
 		assertThatThrownBy(() -> adminProductService.updateVariant(
@@ -176,7 +207,9 @@ class AdminProductPostgresIntegrationTest {
 					new BigDecimal("800.00"),
 					3,
 					false,
-					false)))
+					false,
+					"Attempt to deactivate last option"),
+				administrator.getId()))
 			.isInstanceOf(ResponseStatusException.class)
 			.satisfies(error -> assertThat(
 				((ResponseStatusException) error).getStatusCode())
@@ -186,10 +219,37 @@ class AdminProductPostgresIntegrationTest {
 			draft.id(),
 			new AdminProductUpdateRequest(productRequest, ProductStatus.INACTIVE));
 		assertThat(inactiveProduct.status()).isEqualTo(ProductStatus.INACTIVE);
+		var archivedProduct = adminProductService.updateProduct(
+			draft.id(), new AdminProductUpdateRequest(productRequest, ProductStatus.ARCHIVED));
+		assertThat(archivedProduct.status()).isEqualTo(ProductStatus.ARCHIVED);
 		assertThat(adminProductService.listProducts())
 			.anySatisfy(product -> {
 				assertThat(product.id()).isEqualTo(draft.id());
 				assertThat(product.variants()).hasSize(1);
 			});
+
+		var size41 = adminProductService.addVariant(
+			draft.id(),
+			new AdminProductVariantRequest(
+				"admin-sku-41-" + token,
+				"41",
+				null,
+				new BigDecimal("1400.00"),
+				new BigDecimal("800.00"),
+				2,
+				false,
+				true,
+				"Initial approved stock for EU 41"),
+			administrator.getId());
+		assertThat(size41.variants()).hasSize(2);
+		assertThat(size41.variants()).anySatisfy(variant -> {
+			assertThat(variant.sizeLabel()).isEqualTo("40");
+			assertThat(variant.stockOnHand()).isEqualTo(3);
+		});
+		assertThat(size41.variants()).anySatisfy(variant -> {
+			assertThat(variant.sizeLabel()).isEqualTo("41");
+			assertThat(variant.stockOnHand()).isEqualTo(2);
+			assertThat(variant.active()).isTrue();
+		});
 	}
 }

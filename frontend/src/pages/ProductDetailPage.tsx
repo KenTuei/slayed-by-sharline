@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { PromotionPrice } from '../components/storefront/PromotionPrice'
 import { AnimatedTabs } from '../components/ui/AnimatedTabs'
 import { GlareCard } from '../components/ui/GlareCard'
 import { StatefulButton } from '../components/ui/StatefulButton'
 import { StickyScrollReveal } from '../components/ui/StickyScrollReveal'
 import { useCart } from '../hooks/useCart'
+import { usePromotionRevalidation } from '../hooks/usePromotionRevalidation'
 import {
   CatalogueApiError,
   CatalogueNotFoundError,
   getProduct,
 } from '../services/catalogue'
+import { getAdminProductPreview } from '../services/admin'
 import type {
   ProductDetailResponse,
   ProductVariantResponse,
@@ -64,7 +67,7 @@ function VariantChoice({
   )
 }
 
-function ProductDetails({ slug }: { slug: string }) {
+function ProductDetails({ slug, adminPreview }: { slug: string; adminPreview: boolean }) {
   const [state, setState] = useState<ProductState>({ status: 'loading' })
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null)
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
@@ -75,13 +78,22 @@ function ProductDetails({ slug }: { slug: string }) {
   const [cartMessage, setCartMessage] = useState('')
   const [cartError, setCartError] = useState('')
   const { addItem, isLoading: cartLoading } = useCart()
+  usePromotionRevalidation(
+    state.status === 'success' && !adminPreview
+      ? [state.product.product.promotionRevalidateAfterMs]
+      : [],
+    () => setRetryCount((count) => count + 1),
+    state.status === 'success' && !adminPreview,
+  )
 
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadProduct() {
       try {
-        const product = await getProduct(slug, controller.signal)
+        const product = adminPreview
+          ? await getAdminProductPreview(slug, controller.signal)
+          : await getProduct(slug, controller.signal)
         if (!controller.signal.aborted) {
           setState({ status: 'success', product })
         }
@@ -103,11 +115,12 @@ function ProductDetails({ slug }: { slug: string }) {
 
     void loadProduct()
     return () => controller.abort()
-  }, [slug, retryCount])
+  }, [slug, retryCount, adminPreview])
 
   if (state.status === 'loading') {
     return (
       <PageContainer>
+        {adminPreview && <p className="mb-5 border border-sand bg-beige/60 px-4 py-3 text-sm text-brown">Administrator storefront preview · Add to bag is disabled.</p>}
         <p role="status" className="py-24 text-center text-sm text-mocha">
           Loading product details…
         </p>
@@ -245,17 +258,31 @@ function ProductDetails({ slug }: { slug: string }) {
             <h1 className="mt-3 font-display text-4xl leading-tight text-brown sm:text-5xl">
               {product.product.name}
             </h1>
-            <p className="mt-5 text-lg font-semibold text-brown">
-              {selectedVariant
-                ? formatKes(selectedVariant.priceKes)
-                : `From ${formatKes(product.product.priceFromKes)}`}
-            </p>
+            <div className="mt-5 text-lg">
+              {selectedVariant ? (
+                <PromotionPrice
+                  priceKes={selectedVariant.priceKes}
+                  originalPriceKes={adminPreview ? selectedVariant.priceKes : selectedVariant.originalPriceKes}
+                  onOffer={!adminPreview && selectedVariant.onOffer}
+                  formatPrice={formatKes}
+                />
+              ) : (
+                <PromotionPrice
+                  prefix="From"
+                  priceKes={product.product.priceFromKes}
+                  originalPriceKes={adminPreview ? product.product.priceFromKes : product.product.priceFromOriginalKes}
+                  onOffer={!adminPreview && product.product.priceFromOnOffer}
+                  selectedOptionsOnOffer={!adminPreview && product.product.hasPromotionalVariants && !product.product.priceFromOnOffer}
+                  formatPrice={formatKes}
+                />
+              )}
+            </div>
             <div className="mt-7">
               <AnimatedTabs
                 activeId={selectedTab}
                 onChange={setSelectedTab}
                 items={[
-                  { id: 'story', label: 'Details', content: <p className="whitespace-pre-line text-sm leading-7 text-brown/80">{product.description || 'Product details are not available yet.'}</p> },
+                  { id: 'story', label: 'Details', content: <div className="space-y-3 text-sm leading-7 text-brown/80"><p className="font-medium">{product.product.shortDescription}</p><p className="whitespace-pre-line">{product.description || 'Product details are not available yet.'}</p>{[["Material", product.material], ["Colour", product.productColour], ["Design", product.design], ["Fit", product.fit], ["Occasion", product.occasion], ["Care", product.careInstructions]].filter((item): item is [string, string] => Boolean(item[1])).map(([label, value]) => <p key={label}><strong>{label}:</strong> {value}</p>)}</div> },
                   { id: 'availability', label: 'Availability', content: <p className="text-sm leading-7 text-mocha">{selectedVariant?.readyStockAvailable ? 'Ready stock is available.' : selectedVariant?.preorderAvailable ? 'Available by pre-order.' : 'Currently unavailable.'} Availability is checked again when you add an item to your bag.</p> },
                 ]}
               />
@@ -323,7 +350,7 @@ function ProductDetails({ slug }: { slug: string }) {
                 <StatefulButton
                   type="button"
                   onClick={() => void handleAddToBag()}
-                  disabled={!isAvailable || cartLoading}
+                  disabled={adminPreview || !isAvailable || cartLoading}
                   loading={isAdding}
                   loadingLabel="Adding to bag…"
                   className="mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream hover:bg-mocha"
@@ -357,5 +384,7 @@ function ProductDetails({ slug }: { slug: string }) {
 
 export function ProductDetailPage() {
   const { slug = '' } = useParams()
-  return <ProductDetails key={slug} slug={slug} />
+  const [searchParams] = useSearchParams()
+  const adminPreview = searchParams.get('adminPreview') === '1'
+  return <ProductDetails key={`${slug}-${adminPreview}`} slug={slug} adminPreview={adminPreview} />
 }

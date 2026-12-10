@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
 import { createAdminStaff, getAdminStaff } from '../services/admin'
 import type { AdminStaff } from '../services/admin'
+import { AdminPageHeader } from '../components/admin/AdminPageHeader'
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-KE', {
@@ -87,18 +88,7 @@ export function AdminStaffPage() {
   return (
     <section className="py-10 sm:px-6 sm:py-12">
       <PageContainer>
-        <div className="border-b border-sand/50 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-            Team access
-          </p>
-          <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
-            Operations staff
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
-            Create accounts with Operations-only access and review the current
-            staff roster.
-          </p>
-        </div>
+        <AdminPageHeader eyebrow="Team access" title="Operations staff" description="Create accounts with Operations-only access and review the current staff roster." />
 
         {error && (
           <div
@@ -123,7 +113,7 @@ export function AdminStaffPage() {
 
         <form
           onSubmit={(event) => void submitStaff(event)}
-          className="mt-8 border border-sand/50 bg-white/60 p-5 sm:p-7"
+          className="admin-surface mt-7 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-7"
         >
           <h2 className="font-display text-2xl text-brown">
             Add Operations staff
@@ -187,11 +177,11 @@ export function AdminStaffPage() {
               Loading Operations staff…
             </p>
           ) : staff.length === 0 ? (
-            <p className="mt-5 border border-sand/50 bg-white/60 p-6 text-sm text-mocha">
+            <p className="admin-surface mt-5 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-6 text-sm text-mocha">
               No Operations accounts have been created yet.
             </p>
           ) : (
-            <div className="mt-5 overflow-x-auto border border-sand/50 bg-white/60">
+            <div className="admin-surface mt-5 overflow-x-auto rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-2 shadow-[0_8px_24px_rgba(56,39,31,0.05)] sm:p-4">
               <table className="w-full min-w-[36rem] text-left text-sm">
                 <thead className="border-b border-sand/50 text-xs uppercase tracking-wider text-mocha">
                   <tr>

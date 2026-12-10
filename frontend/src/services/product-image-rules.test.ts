@@ -54,5 +54,4 @@ describe('product gallery order rules', () => {
       .toEqual(['front', 'side'])
     expect(makePrimaryImageOrder(['front', 'side', 'back'], 'back'))
       .toEqual(['back', 'front', 'side'])
-  })
-})
+  })})

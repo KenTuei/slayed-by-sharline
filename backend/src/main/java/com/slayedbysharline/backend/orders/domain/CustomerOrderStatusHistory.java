@@ -57,6 +57,13 @@ public class CustomerOrderStatusHistory {
 		this.actor = actor;
 	}
 
+	public UUID getId() { return id; }
+	public CustomerOrder getOrder() { return order; }
+	public CustomerOrderStatus getFromStatus() { return fromStatus; }
+	public CustomerOrderStatus getToStatus() { return toStatus; }
+	public UserAccount getActor() { return actor; }
+	public Instant getChangedAt() { return changedAt; }
+
 	@PrePersist
 	void initializeGeneratedFields() {
 		if (id == null) {

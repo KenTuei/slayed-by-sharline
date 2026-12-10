@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { ProductSummaryPrice } from '../components/storefront/ProductSummaryPrice'
 import { GlareCard } from '../components/ui/GlareCard'
+import { WishlistButton } from '../components/customer/WishlistButton'
 import {
   CatalogueApiError,
   getCategories,
@@ -14,6 +16,7 @@ import type {
   ProductSummaryResponse,
   PageResponse,
 } from '../services/catalogue'
+import { usePromotionRevalidation } from '../hooks/usePromotionRevalidation'
 
 type CatalogueState =
   | { status: 'loading' }
@@ -43,44 +46,51 @@ function ProductCard({ product }: { product: ProductSummaryResponse }) {
   return (
     <article className="min-w-0">
       <GlareCard className="min-w-0">
-      <Link
-        to={`/products/${product.slug}`}
-        className="group block focus-visible:outline-offset-4"
-      >
-        <div className="relative aspect-[4/5] overflow-hidden bg-beige">
-          {product.primaryImage ? (
-            <>
-              <img
-                src={product.primaryImage.location}
-                alt={product.primaryImage.altText}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              />
-              {product.primaryImage.altText.startsWith('Representative stock photo:') && (
-                <span className="absolute left-3 top-3 rounded-full bg-cream/95 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-wide text-brown">
-                  Illustrative photo
-                </span>
+        <div className="relative">
+          <Link
+            to={`/products/${product.slug}`}
+            className="group block focus-visible:outline-offset-4"
+          >
+            <div className="relative aspect-[4/5] overflow-hidden bg-beige">
+              {product.primaryImage ? (
+                <>
+                  <img
+                    src={product.primaryImage.location}
+                    alt={product.primaryImage.altText}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  {product.primaryImage.altText.startsWith('Representative stock photo:') && (
+                    <span className="absolute left-3 top-3 rounded-full bg-cream/95 px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-wide text-brown">
+                      Illustrative photo
+                    </span>
+                  )}
+                </>
+              ) : (
+                <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
+                  Product image coming soon
+                </div>
               )}
-            </>
-          ) : (
-            <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
-              Product image coming soon
             </div>
-          )}
+            <div className="pt-4">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-mocha">
+                {product.category.name}
+              </p>
+              <h2 className="mt-1 font-display text-xl leading-snug text-brown">
+                {product.name}
+              </h2>
+              <ProductSummaryPrice product={product} formatPrice={formatKes} />
+            </div>
+          </Link>
+
+          <div className="absolute right-3 top-3 z-10">
+            <WishlistButton
+              productId={product.id}
+              productName={product.name}
+            />
+          </div>
         </div>
-        <div className="pt-4">
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-mocha">
-            {product.category.name}
-          </p>
-          <h2 className="mt-1 font-display text-xl leading-snug text-brown">
-            {product.name}
-          </h2>
-          <p className="mt-2 text-sm font-semibold text-brown">
-            From {formatKes(product.priceFromKes)}
-          </p>
-        </div>
-      </Link>
       </GlareCard>
       <p className="mt-2 text-xs leading-5 text-mocha">
         {availability.length > 0
@@ -109,6 +119,14 @@ function CatalogueListing({
   onFiltersSubmit: (event: FormEvent<HTMLFormElement>) => void
 }) {
   const [state, setState] = useState<CatalogueState>({ status: 'loading' })
+  const [promotionRefreshCount, setPromotionRefreshCount] = useState(0)
+  usePromotionRevalidation(
+    state.status === 'success'
+      ? state.products.content.map((product) => product.promotionRevalidateAfterMs)
+      : [],
+    () => setPromotionRefreshCount((count) => count + 1),
+    state.status === 'success',
+  )
 
   useEffect(() => {
     const controller = new AbortController()
@@ -126,7 +144,7 @@ function CatalogueListing({
 
         const products = await getProducts(
           categorySlug,
-          filters,
+          mode === 'new-arrivals' ? { ...filters, newArrival: true } : filters,
           controller.signal,
         )
         if (controller.signal.aborted) {
@@ -156,7 +174,7 @@ function CatalogueListing({
 
     void loadCatalogue()
     return () => controller.abort()
-  }, [categorySlug, filters, pageQuery])
+  }, [categorySlug, filters, pageQuery, mode, promotionRefreshCount])
 
   const heading =
     mode === 'search'

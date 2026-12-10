@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import type { CustomerOrder, OrderStatus } from '../services/cart'
 import {
   getOrderPaymentSummary,
   getOperationsOrders,
   recordManualOrderPayment,
+  setOperationsOrderDeliveryFee,
   updateOperationsOrderStatus,
 } from '../services/operations'
 import type {
@@ -12,7 +14,7 @@ import type {
   OperationsOrderStatus,
   OrderPaymentSummary,
 } from '../services/operations'
-import { setAdminOrderDeliveryFee } from '../services/admin'
+import { AdminPageHeader } from '../components/admin/AdminPageHeader'
 
 const orderStatusLabels: Record<OrderStatus, string> = {
   PENDING_CONFIRMATION: 'Pending confirmation',
@@ -76,6 +78,11 @@ export function OperationsOrdersPage({
 }: {
   mode: 'admin' | 'operations'
 }) {
+  const [searchParams] = useSearchParams()
+  const requestedStatus = searchParams.get('status')
+  const [orderSearch, setOrderSearch] = useState(searchParams.get('search') ?? '')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const [orders, setOrders] = useState<CustomerOrder[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
@@ -168,7 +175,7 @@ export function OperationsOrdersPage({
     setBusyReference(order.orderReference)
     setError('')
     try {
-      const updated = await setAdminOrderDeliveryFee(
+      const updated = await setOperationsOrderDeliveryFee(
         order.orderReference,
         deliveryFeeKes,
       )
@@ -287,27 +294,27 @@ export function OperationsOrdersPage({
     }
   }
 
-  const title =
-    mode === 'admin' ? 'Order management' : 'Incoming orders'
+  const statusQueueLabels: Record<string, string> = {
+    PENDING_CONFIRMATION: 'Incoming orders', CONFIRMED: 'Confirmed orders', PROCESSING: 'Preparation & packing',
+    READY_FOR_DISPATCH: 'Ready for dispatch', OUT_FOR_DELIVERY: 'Out for delivery', DELIVERED: 'Delivered orders',
+  }
+  const title = mode === 'admin' ? 'Order management' : requestedStatus ? statusQueueLabels[requestedStatus] ?? 'Order queue' : 'All orders'
   const description =
     mode === 'admin'
       ? 'Review customer orders and follow their fulfilment progress.'
       : 'Review and prepare customer orders for dispatch.'
+  const filteredOrders = orders.filter((order) => {
+    const search = orderSearch.trim().toLowerCase()
+    const matchesSearch = !search || `${order.orderReference} ${order.customerName} ${order.customerEmail} ${order.customerPhone}`.toLowerCase().includes(search)
+    const orderDate = order.createdAt.slice(0, 10)
+    return (!requestedStatus || order.status === requestedStatus) && matchesSearch && (!dateFrom || orderDate >= dateFrom) && (!dateTo || orderDate <= dateTo)
+  })
 
   return (
     <section className="py-10 sm:px-6 sm:py-12">
       <PageContainer>
-        <div className="border-b border-sand/50 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-            {mode === 'admin' ? 'Customer orders' : 'Daily fulfilment'}
-          </p>
-          <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
-            {title}
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
-            {description}
-          </p>
-        </div>
+        <AdminPageHeader eyebrow={mode === 'admin' ? 'Customer orders' : 'Daily fulfilment'} title={title} description={description} />
+        {mode === 'operations' && <div className="mt-5 grid gap-3 rounded-xl border border-[#e6d9d1] bg-white p-4 sm:grid-cols-3"><label className="text-sm">Search orders or customers<input value={orderSearch} onChange={event=>setOrderSearch(event.target.value)} placeholder="Order number, name, email or phone" className="mt-1 min-h-10 w-full rounded border px-3" /></label><label className="text-sm">From date<input type="date" value={dateFrom} onChange={event=>setDateFrom(event.target.value)} className="mt-1 min-h-10 w-full rounded border px-3" /></label><label className="text-sm">To date<input type="date" value={dateTo} onChange={event=>setDateTo(event.target.value)} className="mt-1 min-h-10 w-full rounded border px-3" /></label></div>}
 
         {error && (
           <div
@@ -330,7 +337,7 @@ export function OperationsOrdersPage({
             Loading customer orders…
           </p>
         ) : orders.length === 0 ? (
-          <div className="mt-8 border border-sand/50 bg-white/60 p-8 text-center">
+          <div className="admin-surface mt-7 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-8 text-center shadow-[0_12px_36px_rgba(56,39,31,0.06)]">
             <h2 className="font-display text-2xl text-brown">
               No customer orders yet
             </h2>
@@ -340,7 +347,7 @@ export function OperationsOrdersPage({
           </div>
         ) : (
           <div className="mt-8 space-y-5">
-            {orders.map((order) => {
+            {filteredOrders.map((order) => {
               const action = nextOrderActions[order.status]
               const itemCount = order.items.reduce(
                 (total, item) => total + item.quantity,
@@ -349,7 +356,7 @@ export function OperationsOrdersPage({
               return (
                 <article
                   key={order.orderReference}
-                  className="border border-sand/50 bg-white/60 p-5 sm:p-7"
+                  className="admin-surface rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-7"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-sand/40 pb-4">
                     <div>
@@ -360,7 +367,7 @@ export function OperationsOrdersPage({
                         Placed {formatDate(order.createdAt)}
                       </p>
                     </div>
-                    <span className="border border-sand/70 px-3 py-1 text-xs font-semibold text-brown">
+                    <span className="rounded-full border border-[#dfd0bf] bg-[#f8f3ec] px-3 py-1 text-xs font-semibold text-brown">
                       {orderStatusLabels[order.status]}
                     </span>
                   </div>
@@ -427,12 +434,11 @@ export function OperationsOrdersPage({
                       </span>
                       <p className="mt-1 text-xs text-mocha">
                         {order.deliveryFeeKes === null
-                          ? 'Delivery fee and final total await an admin quote.'
+                          ? 'Delivery fee and final total await a staff quote.'
                           : `Delivery ${formatKes(order.deliveryFeeKes)} · Total ${formatKes(order.orderTotalKes ?? order.itemSubtotalKes)}`}
                       </p>
                     </div>
-                    {mode === 'admin' &&
-                      order.status === 'PENDING_CONFIRMATION' && (
+                    {order.status === 'PENDING_CONFIRMATION' && (
                         <div className="flex flex-wrap items-end gap-3">
                           <label className="grid gap-1 text-xs font-semibold text-mocha">
                             Nairobi delivery fee (KES)
@@ -667,6 +673,7 @@ export function OperationsOrdersPage({
                 </article>
               )
             })}
+            {filteredOrders.length === 0 && <p className="rounded-xl border border-[#e6d9d1] bg-white p-6 text-sm text-[#806b5b]">No orders match these filters.</p>}
           </div>
         )}
 

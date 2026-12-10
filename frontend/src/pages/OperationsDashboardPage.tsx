@@ -1,43 +1,53 @@
 import { useEffect, useState } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
 import { BentoGrid } from '../components/ui/BentoGrid'
-import { getOperationsOverview } from '../services/operations'
-import type { OperationsOverview } from '../services/operations'
+import { getOperationsOverview, getOperationsOrders, getOperationsProducts, getOperationsLowStockThreshold } from '../services/operations'
+import type { OperationsOverview, OperationsProduct } from '../services/operations'
+import type { CustomerOrder } from '../services/cart'
+import { AdminPageHeader } from '../components/admin/AdminPageHeader'
+import { Link } from 'react-router-dom'
 
 const overviewCards: Array<{
   label: string
   value: keyof OperationsOverview
   description: string
+  status: string
 }> = [
   {
     label: 'Awaiting confirmation',
     value: 'ordersAwaitingConfirmationCount',
     description: 'Orders ready for an initial review',
+    status: 'PENDING_CONFIRMATION',
   },
   {
     label: 'Confirmed',
     value: 'confirmedOrdersCount',
     description: 'Orders waiting to be prepared',
+    status: 'CONFIRMED',
   },
   {
     label: 'In preparation',
     value: 'ordersInPreparationCount',
     description: 'Orders being prepared for dispatch',
+    status: 'PROCESSING',
   },
   {
     label: 'Ready for dispatch',
     value: 'ordersReadyForDispatchCount',
     description: 'Orders ready to leave for delivery',
+    status: 'READY_FOR_DISPATCH',
   },
   {
     label: 'Out for delivery',
     value: 'ordersOutForDeliveryCount',
     description: 'Orders currently with the delivery team',
+    status: 'OUT_FOR_DELIVERY',
   },
   {
     label: 'Delivered',
     value: 'deliveredOrdersCount',
     description: 'Orders completed successfully',
+    status: 'DELIVERED',
   },
 ]
 
@@ -49,6 +59,9 @@ export function OperationsDashboardPage() {
   const [overview, setOverview] = useState<OperationsOverview | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [recentOrders, setRecentOrders] = useState<CustomerOrder[]>([])
+  const [stockProducts, setStockProducts] = useState<OperationsProduct[]>([])
+  const [lowStockThreshold, setLowStockThreshold] = useState<number | null>(null)
 
   const loadOverview = async () => {
     setIsLoading(true)
@@ -90,20 +103,16 @@ export function OperationsDashboardPage() {
     }
   }, [])
 
+  useEffect(() => {
+    getOperationsOrders().then(orders => setRecentOrders(orders.slice(0, 5))).catch(() => undefined)
+    getOperationsProducts().then(setStockProducts).catch(() => undefined)
+    getOperationsLowStockThreshold().then(setLowStockThreshold).catch(() => undefined)
+  }, [])
+
   return (
     <section className="py-10 sm:px-6 sm:py-12">
       <PageContainer>
-        <div className="border-b border-sand/50 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-            Daily fulfilment
-          </p>
-          <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
-            Operations overview
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
-            A live view of customer orders through the fulfilment queue.
-          </p>
-        </div>
+        <AdminPageHeader eyebrow="Daily fulfilment" title="Operations overview" description="A live view of customer orders through the fulfilment queue." />
 
         {error && (
           <div
@@ -126,11 +135,12 @@ export function OperationsDashboardPage() {
             Loading fulfilment overview…
           </p>
         ) : overview ? (
+          <>
           <BentoGrid featured className="mt-8">
             {overviewCards.map((card) => (
-              <article
+              <Link to={`/operations/orders?status=${card.status}`}
                 key={card.value}
-                className="border border-sand/50 bg-white/60 p-5 sm:p-6"
+                className="block rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-[0_12px_36px_rgba(56,39,31,0.06)] transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-[#c6a77b] sm:p-6"
               >
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-mocha">
                   {card.label}
@@ -139,9 +149,14 @@ export function OperationsDashboardPage() {
                   {formatCount(overview[card.value])}
                 </p>
                 <p className="mt-2 text-sm text-mocha">{card.description}</p>
-              </article>
+              </Link>
             ))}
           </BentoGrid>
+          <div className="mt-7 grid gap-5 xl:grid-cols-[1.25fr_0.75fr]">
+            <section className="rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><h2 className="font-display text-xl">Recent orders</h2><Link to="/operations/orders" className="text-sm font-semibold underline">All orders</Link></div><div className="mt-3 divide-y divide-[#eee5dc]">{recentOrders.map(order=><Link key={order.orderReference} to={`/operations/orders?search=${encodeURIComponent(order.orderReference)}`} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><span><strong>{order.orderReference}</strong><span className="ml-2 text-[#806b5b]">{order.customerName}</span></span><span>{order.status.replaceAll('_',' ')}</span></Link>)}{recentOrders.length===0&&<p className="py-5 text-sm text-[#806b5b]">No order records are available.</p>}</div></section>
+            <section className="rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-5 shadow-sm"><div className="flex items-center justify-between gap-3"><h2 className="font-display text-xl">Inventory attention</h2><Link to="/operations/products" className="text-sm font-semibold underline">Products & stock</Link></div><div className="mt-3 space-y-2">{stockProducts.filter(product=>product.totalAvailableStock===0).slice(0,4).map(product=><div key={product.id} className="flex items-center justify-between gap-3 border-b border-[#eee5dc] py-2 text-sm"><span>{product.name}</span><span className="font-semibold text-red-800">Out of stock</span></div>)}{lowStockThreshold!==null&&stockProducts.filter(product=>product.totalAvailableStock>0&&product.totalAvailableStock<=lowStockThreshold).slice(0,4).map(product=><div key={product.id} className="flex items-center justify-between gap-3 border-b border-[#eee5dc] py-2 text-sm"><span>{product.name}</span><span className="font-semibold text-amber-900">{product.totalAvailableStock} left</span></div>)}{lowStockThreshold!==null&&stockProducts.filter(product=>product.totalAvailableStock<=lowStockThreshold).length===0&&<p className="py-5 text-sm text-[#806b5b]">No products meet the current low-stock threshold ({lowStockThreshold}).</p>}</div></section>
+          </div>
+          </>
         ) : (
           <p className="mt-8 border border-sand/50 bg-white/60 p-5 text-sm text-mocha">
             The fulfilment overview is unavailable. Try loading it again.

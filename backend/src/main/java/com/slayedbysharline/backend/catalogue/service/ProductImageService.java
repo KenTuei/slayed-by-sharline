@@ -49,7 +49,7 @@ public class ProductImageService {
 
 		List<ProductImage> existing = productImageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(productId);
 		List<ProductImage> stockImages = existing.stream()
-				.filter(image -> image.getAltText().startsWith(CatalogueImageSeeder.STOCK_ALT_PREFIX))
+				.filter(image -> image.getAltText().startsWith(ProductImage.LEGACY_PLACEHOLDER_ALT_PREFIX))
 				.toList();
 		if (!stockImages.isEmpty()) {
 			productImageRepository.deleteAll(stockImages);

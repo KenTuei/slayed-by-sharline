@@ -22,6 +22,8 @@ public interface CuratedCombinationRepository extends JpaRepository<CuratedCombi
 		WHERE combination.active = TRUE
 			AND shoe.status = :status
 			AND handbag.status = :status
+			AND shoe.storefrontVisible = TRUE
+			AND handbag.storefrontVisible = TRUE
 			AND shoeCategory.active = TRUE
 			AND handbagCategory.active = TRUE
 			AND shoeCategory.slug IN ('womens-shoes', 'mens-shoes', 'sporty-footwear')

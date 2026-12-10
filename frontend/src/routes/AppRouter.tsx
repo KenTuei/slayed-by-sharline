@@ -1,7 +1,8 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { RequireRole } from '../components/auth/RequireRole'
 import { PlaceholderPage } from '../components/common/PlaceholderPage'
 import { DashboardLayout } from '../layouts/DashboardLayout'
+import { CustomerPortalLayout } from '../layouts/CustomerPortalLayout'
 import { StorefrontLayout } from '../layouts/StorefrontLayout'
 import { AuthPage } from '../pages/AuthPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
@@ -16,10 +17,16 @@ import { CheckoutPage } from '../pages/CheckoutPage'
 import { CuratedCombinationsPage } from '../pages/CuratedCombinationsPage'
 import { CustomerDashboardPage } from '../pages/CustomerDashboardPage'
 import { CustomerOrdersPage } from '../pages/CustomerOrdersPage'
+import { CustomerProfilePage, CustomerAddressesPage, CustomerWishlistPage, CustomerReviewsPage } from '../pages/CustomerAccountPages'
 import { AdminProductsPage } from '../pages/AdminProductsPage'
-import { AdminProductImagesPage } from '../pages/AdminProductImagesPage'
+import { AdminInventoryPage } from '../pages/AdminInventoryPage'
 import { OperationsOrdersPage } from '../pages/OperationsOrdersPage'
 import { OperationsDashboardPage } from '../pages/OperationsDashboardPage'
+import { OperationsProductsPage } from '../pages/OperationsProductsPage'
+import { OperationsOffersPage } from '../pages/OperationsOffersPage'
+import { OperationsHistoryPage } from '../pages/OperationsHistoryPage'
+import { OperationsIssuesPage } from '../pages/OperationsIssuesPage'
+import { OperationsCommunicationPage } from '../pages/OperationsCommunicationPage'
 import { HomePage } from '../pages/HomePage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
@@ -36,30 +43,29 @@ function StorefrontPlaceholder({
   return <PlaceholderPage title={title} description={description} />
 }
 
+function ArchivedImageRouteRedirect() {
+  const { productId } = useParams<{ productId: string }>()
+  return <Navigate to={productId ? `/admin/product-management/${productId}` : '/admin/product-management'} replace />
+}
+
+function AdminProductEditorRoute() {
+  const { productId } = useParams<{ productId: string }>()
+  return <AdminProductsPage key={productId} mode="edit" />
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<RequireRole roles={['CUSTOMER']} />}>
-          <Route
-            path="/account"
-            element={
-              <DashboardLayout
-                title="My Account"
-                basePath="/account"
-                links={[
-                  { label: 'Orders', to: '/account/orders' },
-                  { label: 'Change password', to: '/account/security' },
-                ]}
-              />
-            }
-          >
+          <Route path="/account" element={<CustomerPortalLayout />}>
             <Route index element={<CustomerDashboardPage />} />
             <Route path="orders" element={<CustomerOrdersPage />} />
             <Route path="security" element={<ChangePasswordPage />} />
-            <Route path="profile" element={<PlaceholderPage title="Profile" description="Customer profile settings." />} />
-            <Route path="addresses" element={<PlaceholderPage title="Delivery Addresses" description="Customer delivery addresses." />} />
-            <Route path="wishlist" element={<PlaceholderPage title="Wishlist" description="Saved footwear and handbags." />} />
+            <Route path="profile" element={<CustomerProfilePage />} />
+            <Route path="addresses" element={<CustomerAddressesPage />} />
+            <Route path="wishlist" element={<CustomerWishlistPage />} />
+            <Route path="reviews" element={<CustomerReviewsPage />} />
           </Route>
         </Route>
 
@@ -73,7 +79,7 @@ export function AppRouter() {
                 theme="admin"
                 links={[
                   { label: 'Products & Inventory', to: '/admin/products' },
-                  { label: 'Product Images', to: '/admin/products/images' },
+                  { label: 'Product Management', to: '/admin/product-management' },
                   { label: 'Orders', to: '/admin/orders' },
                   { label: 'Customers', to: '/admin/customers' },
                   { label: 'Operations staff', to: '/admin/staff' },
@@ -85,8 +91,12 @@ export function AppRouter() {
             }
           >
             <Route index element={<AdminDashboardPage />} />
-            <Route path="products" element={<AdminProductsPage />} />
-            <Route path="products/images" element={<AdminProductImagesPage />} />
+            <Route path="products" element={<AdminInventoryPage />} />
+            <Route path="product-management" element={<AdminProductsPage key="product-list" mode="list" />} />
+            <Route path="product-management/new" element={<AdminProductsPage key="new-product" mode="create" />} />
+            <Route path="product-management/:productId" element={<AdminProductEditorRoute />} />
+            <Route path="products/images" element={<Navigate to="/admin/product-management" replace />} />
+            <Route path="products/:productId/images" element={<ArchivedImageRouteRedirect />} />
             <Route path="inventory" element={<Navigate to="/admin/products" replace />} />
             <Route path="orders" element={<OperationsOrdersPage mode="admin" />} />
             <Route path="customers" element={<AdminCustomersPage />} />
@@ -104,8 +114,21 @@ export function AppRouter() {
               <DashboardLayout
                 title="Operations"
                 basePath="/operations"
+                theme="admin"
                 links={[
-                  { label: 'Incoming Orders', to: '/operations/orders' },
+                    { label: 'All Orders', to: '/operations/orders' },
+                    { label: 'Incoming Orders', to: '/operations/orders?status=PENDING_CONFIRMATION' },
+                    { label: 'Confirmed Orders', to: '/operations/orders?status=CONFIRMED' },
+                    { label: 'Preparation & Packing', to: '/operations/orders?status=PROCESSING' },
+                    { label: 'Ready for Dispatch', to: '/operations/orders?status=READY_FOR_DISPATCH' },
+                    { label: 'Out for Delivery', to: '/operations/orders?status=OUT_FOR_DELIVERY' },
+                    { label: 'Delivered', to: '/operations/orders?status=DELIVERED' },
+                    { label: 'Products & Stock', to: '/operations/products' },
+                    { label: 'Stock Adjustments', to: '/operations/stock-adjustments' },
+                    { label: 'Pricing & Offers', to: '/operations/pricing-offers' },
+                    { label: 'Issues & Follow-ups', to: '/operations/issues' },
+                    { label: 'Customer Communication', to: '/operations/communication' },
+                    { label: 'Activity History', to: '/operations/activity' },
                   { label: 'Change password', to: '/operations/security' },
                 ]}
               />
@@ -113,6 +136,12 @@ export function AppRouter() {
           >
             <Route index element={<OperationsDashboardPage />} />
             <Route path="orders" element={<OperationsOrdersPage mode="operations" />} />
+              <Route path="products" element={<OperationsProductsPage />} />
+              <Route path="stock-adjustments" element={<OperationsHistoryPage kind="stock" />} />
+              <Route path="pricing-offers" element={<OperationsOffersPage />} />
+              <Route path="issues" element={<OperationsIssuesPage />} />
+              <Route path="communication" element={<OperationsCommunicationPage />} />
+              <Route path="activity" element={<OperationsHistoryPage kind="activity" />} />
             <Route path="security" element={<ChangePasswordPage />} />
             <Route path="dispatch" element={<PlaceholderPage title="Dispatch" description="Ready-for-dispatch and delivery workflow." />} />
             <Route path="returns" element={<PlaceholderPage title="Returns & Exchanges" description="Operations returns and exchange handling." />} />

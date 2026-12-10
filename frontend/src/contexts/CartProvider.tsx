@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useAuth } from '../hooks/useAuth'
+import { usePromotionRevalidation } from '../hooks/usePromotionRevalidation'
 import {
   addCartItem,
   getCustomerCart,
@@ -252,6 +253,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setLoadedIdentity(identity)
     }
   }
+
+  usePromotionRevalidation(
+    cart ? cart.items.map((item) => item.promotionRevalidateAfterMs) : [],
+    () => void refreshCart(),
+    !isLoading && cart !== null,
+  )
 
   return (
     <CartContext.Provider

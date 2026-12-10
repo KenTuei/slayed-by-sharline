@@ -1,6 +1,7 @@
 package com.slayedbysharline.backend.catalogue;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -30,6 +31,8 @@ import com.slayedbysharline.backend.catalogue.persistence.ProductImageRepository
 import com.slayedbysharline.backend.catalogue.persistence.ProductRepository;
 import com.slayedbysharline.backend.catalogue.persistence.ProductVariantRepository;
 import com.slayedbysharline.backend.catalogue.service.CatalogueQueryService;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 
 @SpringBootTest
 @EnabledIfEnvironmentVariable(
@@ -93,6 +96,8 @@ class CataloguePostgresIntegrationTest {
 			new BigDecimal("1200.00"),
 			0,
 			true));
+		shoe.updateContent("Short approved copy", null, null, null, null, null, null,
+			true, true, true);
 		ProductVariant unavailableVariant = productVariantRepository.save(new ProductVariant(
 			shoe,
 			"catalogue-test-unavailable-" + testToken,
@@ -199,9 +204,29 @@ class CataloguePostgresIntegrationTest {
 				assertThat(productVariant.preorderAvailable()).isTrue();
 			});
 		assertThat(productDetail.images()).hasSize(1);
+		assertThat(productDetail.product().shortDescription()).isEqualTo("Short approved copy");
+		assertThat(productDetail.product().featured()).isTrue();
+		assertThat(productDetail.product().newArrival()).isTrue();
+		assertThat(catalogueQueryService.listProducts(null, null, null, null, null, null,
+			null, "newest", true, true, PageRequest.of(0, 20)).content())
+			.extracting(ProductSummaryResponse::id).contains(shoe.getId());
 
 		assertThat(catalogueQueryService.listCuratedCombinations())
 			.extracting(CuratedCombinationResponse::id)
 			.contains(combination.getId());
+
+		shoe.updateContent("Short approved copy", null, null, null, null, null, null,
+			true, true, false);
+		entityManager.flush();
+		assertThat(catalogueQueryService.listProducts("womens-shoes", null, null, null,
+			null, null, null, "newest", PageRequest.of(0, 20)).content())
+			.extracting(ProductSummaryResponse::id).doesNotContain(shoe.getId());
+		assertThatThrownBy(() -> catalogueQueryService.getProduct(shoe.getSlug()))
+			.isInstanceOf(ResponseStatusException.class)
+			.satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
+				.isEqualTo(HttpStatus.NOT_FOUND));
+		assertThat(catalogueQueryService.listCuratedCombinations())
+			.extracting(CuratedCombinationResponse::id)
+			.doesNotContain(combination.getId());
 	}
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
 import { getAdminCustomers } from '../services/admin'
 import type { AdminCustomer } from '../services/admin'
+import { AdminPageHeader } from '../components/admin/AdminPageHeader'
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat('en-KE', {
@@ -57,17 +58,7 @@ export function AdminCustomersPage() {
   return (
     <section className="py-10 sm:px-6 sm:py-12">
       <PageContainer>
-        <div className="border-b border-sand/50 pb-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-mocha">
-            Customer accounts
-          </p>
-          <h1 className="mt-3 font-display text-3xl text-brown sm:text-4xl">
-            Customers
-          </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-mocha">
-            Registered customer contact details and account status.
-          </p>
-        </div>
+        <AdminPageHeader eyebrow="Customer accounts" title="Customers" description="Registered customer contact details and account status." />
 
         {error && (
           <div
@@ -90,7 +81,7 @@ export function AdminCustomersPage() {
             Loading customer accounts…
           </p>
         ) : customers.length === 0 ? (
-          <div className="mt-8 border border-sand/50 bg-white/60 p-8 text-center">
+          <div className="admin-surface mt-7 rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-8 text-center shadow-[0_12px_36px_rgba(56,39,31,0.06)]">
             <h2 className="font-display text-2xl text-brown">
               No registered customers yet
             </h2>
@@ -99,7 +90,7 @@ export function AdminCustomersPage() {
             </p>
           </div>
         ) : (
-          <div className="mt-8 overflow-x-auto border border-sand/50 bg-white/60">
+          <div className="admin-surface mt-7 overflow-x-auto rounded-2xl border border-[#e4d8ca] bg-[#fffdfa] p-2 shadow-[0_12px_36px_rgba(56,39,31,0.06)] sm:p-4">
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="border-b border-sand/50 text-xs uppercase tracking-wider text-mocha">
                 <tr>

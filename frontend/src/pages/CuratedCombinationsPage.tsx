@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
+import { ProductSummaryPrice } from '../components/storefront/ProductSummaryPrice'
+import { usePromotionRevalidation } from '../hooks/usePromotionRevalidation'
+import { WishlistButton } from '../components/customer/WishlistButton'
 import {
   CatalogueApiError,
   getCuratedCombinations,
@@ -12,41 +15,62 @@ type CombinationsState =
   | { status: 'error'; message: string }
   | { status: 'success'; combinations: CuratedCombinationResponse[] }
 
+function formatKes(amount: number) {
+  return new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', maximumFractionDigits: 2 }).format(amount)
+}
+
 function ProductTile({
   product,
 }: {
   product: CuratedCombinationResponse['shoe']
 }) {
   return (
-    <Link
-      to={`/products/${product.slug}`}
-      className="group min-w-0"
-    >
-      <div className="aspect-[4/5] overflow-hidden bg-beige">
-        {product.primaryImage ? (
-          <img
-            src={product.primaryImage.location}
-            alt={product.primaryImage.altText}
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="grid h-full place-items-center px-3 text-center text-sm text-mocha">
-            Product image coming soon
-          </div>
-        )}
+    <div className="group relative min-w-0">
+      <Link
+        to={`/products/${product.slug}`}
+        className="block focus-visible:outline-offset-4"
+      >
+        <div className="aspect-[4/5] overflow-hidden bg-beige">
+          {product.primaryImage ? (
+            <img
+              src={product.primaryImage.location}
+              alt={product.primaryImage.altText}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="grid h-full place-items-center px-3 text-center text-sm text-mocha">
+              Product image coming soon
+            </div>
+          )}
+        </div>
+        <p className="mt-3 text-xs font-medium uppercase tracking-[0.14em] text-mocha">
+          {product.category.name}
+        </p>
+        <h3 className="mt-1 font-display text-lg text-brown">{product.name}</h3>
+        <ProductSummaryPrice product={product} formatPrice={formatKes} />
+      </Link>
+
+      <div className="absolute right-3 top-3 z-10">
+        <WishlistButton
+          productId={product.id}
+          productName={product.name}
+        />
       </div>
-      <p className="mt-3 text-xs font-medium uppercase tracking-[0.14em] text-mocha">
-        {product.category.name}
-      </p>
-      <h3 className="mt-1 font-display text-lg text-brown">{product.name}</h3>
-    </Link>
+    </div>
   )
 }
 
 export function CuratedCombinationsPage() {
   const [state, setState] = useState<CombinationsState>({ status: 'loading' })
   const [retryCount, setRetryCount] = useState(0)
+  usePromotionRevalidation(
+    state.status === 'success'
+      ? state.combinations.flatMap(({ shoe, handbag }) => [shoe.promotionRevalidateAfterMs, handbag.promotionRevalidateAfterMs])
+      : [],
+    () => setRetryCount((count) => count + 1),
+    state.status === 'success',
+  )
 
   useEffect(() => {
     const controller = new AbortController()

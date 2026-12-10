@@ -2,6 +2,10 @@ package com.slayedbysharline.backend.admin.api;
 
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import jakarta.validation.Valid;
 
@@ -32,6 +36,20 @@ public class AdminProductController {
 		return adminProductService.listProducts();
 	}
 
+	@GetMapping("/preview")
+	public com.slayedbysharline.backend.catalogue.api.ProductDetailResponse preview(
+			@RequestParam String slug) {
+		return adminProductService.storefrontPreview(slug);
+	}
+
+	@GetMapping("/inventory-settings/low-stock-threshold")
+	public int lowStockThreshold() { return adminProductService.lowStockThreshold(); }
+
+	@PatchMapping("/inventory-settings/low-stock-threshold")
+	public int updateLowStockThreshold(@Valid @RequestBody LowStockThresholdRequest request) {
+		return adminProductService.updateLowStockThreshold(request.threshold());
+	}
+
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public AdminProductResponse createProduct(
@@ -49,16 +67,18 @@ public class AdminProductController {
 	@PostMapping("/{productId}/variants")
 	@ResponseStatus(HttpStatus.CREATED)
 	public AdminProductResponse addVariant(
+			@AuthenticationPrincipal Jwt jwt,
 			@PathVariable UUID productId,
 			@Valid @RequestBody AdminProductVariantRequest request) {
-		return adminProductService.addVariant(productId, request);
+		return adminProductService.addVariant(productId, request, UUID.fromString(jwt.getSubject()));
 	}
 
 	@PutMapping("/{productId}/variants/{variantId}")
 	public AdminProductResponse updateVariant(
+			@AuthenticationPrincipal Jwt jwt,
 			@PathVariable UUID productId,
 			@PathVariable UUID variantId,
 			@Valid @RequestBody AdminProductVariantRequest request) {
-		return adminProductService.updateVariant(productId, variantId, request);
+		return adminProductService.updateVariant(productId, variantId, request, UUID.fromString(jwt.getSubject()));
 	}
 }
