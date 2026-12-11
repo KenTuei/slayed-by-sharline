@@ -5,10 +5,12 @@ import {
   login as loginRequest,
   logout as logoutRequest,
   register as registerRequest,
+  googleLogin as googleLoginRequest,
+  completePhone as completePhoneRequest,
 } from '../services/auth'
 import type {
   AuthUser,
-  Credentials,
+  LoginCredentials,
   RegistrationDetails,
 } from '../services/auth'
 
@@ -44,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const login = async (credentials: Credentials) => {
+  const login = async (credentials: LoginCredentials) => {
     const authenticatedUser = await loginRequest(credentials)
     setUser(authenticatedUser)
     setInitializationError(null)
@@ -57,6 +59,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setInitializationError(null)
     return registeredUser
   }
+
+  const googleLogin = async (credential:string) => { const authenticated=await googleLoginRequest(credential); setUser(authenticated); setInitializationError(null); return authenticated }
+  const completePhone = async (phoneNumber:string) => { const updated=await completePhoneRequest(phoneNumber); setUser(updated); return updated }
 
   const logout = async () => {
     try {
@@ -74,6 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         initializationError,
         login,
         register,
+        googleLogin,
+        completePhone,
         logout,
       }}
     >

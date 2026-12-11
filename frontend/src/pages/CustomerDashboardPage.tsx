@@ -9,6 +9,7 @@ import type { ProductSummaryResponse } from '../services/catalogue'
 import { getCustomerOrders } from '../services/cart'
 import type { CustomerOrder } from '../services/cart'
 import { getWishlist } from '../services/customer'
+import { requestEmailVerification } from '../services/auth'
 
 const orderStatusLabels: Record<CustomerOrder['status'], string> = {
   PENDING_CONFIRMATION: 'Awaiting confirmation', CONFIRMED: 'Confirmed', PROCESSING: 'Being prepared',
@@ -34,6 +35,9 @@ export function CustomerDashboardPage() {
   const [productError, setProductError] = useState('')
   const [ordersError, setOrdersError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
+  const [verificationMessage, setVerificationMessage] = useState('')
+  const [verificationError, setVerificationError] = useState('')
+  const [verificationBusy, setVerificationBusy] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -77,6 +81,7 @@ export function CustomerDashboardPage() {
           <div><p className="text-[0.62rem] font-semibold uppercase tracking-[0.24em] text-[#806b5b]">Slayed By Sharline · Your edit</p><h2 className="mt-2 font-display text-3xl text-[#38271f] sm:text-4xl">Welcome back{firstName ? `, ${firstName}` : ''}.</h2></div>
           <span className="hidden text-sm text-[#806b5b] sm:block">Fashion that fits your lifestyle.</span>
         </div>
+        {user?.emailVerified !== true && <section className="mb-6 rounded-xl border border-[#e2cda8] bg-[#fffaf0] p-4 sm:flex sm:items-center sm:justify-between sm:gap-4"><div><p className="font-semibold text-[#49372b]">Email verification pending</p><p className="mt-1 text-sm text-[#806b5b]">Verify {user?.email} before placing an order. You can keep browsing and using your account.</p>{verificationMessage&&<p role="status" className="mt-2 text-sm text-emerald-800">{verificationMessage}</p>}{verificationError&&<p role="alert" className="mt-2 text-sm text-red-800">{verificationError}</p>}</div><button type="button" disabled={verificationBusy} onClick={()=>{setVerificationBusy(true);setVerificationError('');setVerificationMessage('');requestEmailVerification().then(()=>setVerificationMessage('If email delivery is configured, a fresh verification link has been sent.')).catch((error:unknown)=>setVerificationError(error instanceof Error?error.message:'We could not send the verification email.')).finally(()=>setVerificationBusy(false))}} className="mt-3 min-h-10 shrink-0 rounded-full bg-[#38271f] px-4 text-sm font-semibold text-[#f8f2e9] disabled:opacity-50 sm:mt-0">{verificationBusy?'Sending…':'Resend verification email'}</button></section>}
 
         <section className="relative isolate min-h-[19rem] overflow-hidden rounded-2xl border border-[#e7d9ca] bg-[#eee3d5] sm:min-h-[23rem]" aria-label="Shop the SBS collection">
           {spotlight?.primaryImage && <img src={spotlight.primaryImage.location} alt={spotlight.primaryImage.altText} className="absolute inset-0 -z-10 h-full w-full object-cover" />}

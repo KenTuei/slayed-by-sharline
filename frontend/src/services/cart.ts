@@ -86,11 +86,13 @@ export interface CustomerOrderUpdate {
 
 export class CartApiError extends Error {
   readonly status: number
+  readonly code?: string
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message)
     this.name = 'CartApiError'
     this.status = status
+    this.code = code
   }
 }
 
@@ -128,16 +130,18 @@ async function request<T>(
 
   if (!response.ok) {
     let message = 'We could not complete this shopping request. Please try again.'
+    let code: string | undefined
     try {
       const problem: unknown = await response.json()
       if (isRecord(problem)) {
+        if (typeof problem.code === 'string') code = problem.code
         if (typeof problem.detail === 'string') message = problem.detail
         else if (typeof problem.message === 'string') message = problem.message
       }
     } catch {
       message = 'We could not complete this shopping request. Please try again.'
     }
-    throw new CartApiError(message, response.status)
+    throw new CartApiError(message, response.status, code)
   }
 
   try {

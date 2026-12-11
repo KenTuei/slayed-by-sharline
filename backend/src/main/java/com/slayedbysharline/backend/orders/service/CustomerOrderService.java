@@ -28,6 +28,8 @@ import com.slayedbysharline.backend.orders.domain.CustomerOrder;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderItem;
 import com.slayedbysharline.backend.orders.domain.CustomerOrderStatus;
 import com.slayedbysharline.backend.customer.api.CustomerPortalDtos.OrderUpdateResponse;
+import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
+import com.slayedbysharline.backend.auth.domain.UserAccount;
 import com.slayedbysharline.backend.orders.persistence.CustomerOrderStatusHistoryRepository;
 import com.slayedbysharline.backend.orders.domain.OrderFulfillmentType;
 import com.slayedbysharline.backend.orders.persistence.CustomerOrderRepository;
@@ -42,18 +44,28 @@ public class CustomerOrderService {
 	private final CustomerCartRepository cartRepository;
 	private final CustomerOrderRepository orderRepository;
 	private final ProductVariantRepository variantRepository;
+	private final UserAccountRepository userAccountRepository;
 
 	public CustomerOrderService(
 			CustomerCartRepository cartRepository,
 			CustomerOrderRepository orderRepository,
-			ProductVariantRepository variantRepository) {
+			ProductVariantRepository variantRepository,
+			UserAccountRepository userAccountRepository) {
 		this.cartRepository = cartRepository;
 		this.orderRepository = orderRepository;
 		this.variantRepository = variantRepository;
+		this.userAccountRepository = userAccountRepository;
 	}
 
 	@Transactional
 	public OrderResponse placeOrder(UUID customerId, PlaceOrderRequest request) {
+		UserAccount customer = userAccountRepository.findById(customerId)
+			.orElseThrow(() -> new OrderPlacementRequirementException("ACCOUNT_UNAVAILABLE", "Your customer account could not be verified. Please sign in again."));
+		if (!customer.isEmailVerified()) throw new OrderPlacementRequirementException("EMAIL_UNVERIFIED", "Verify your email address before placing an order.");
+		String phone = customer.getPhoneNumber();
+		if (phone == null || phone.isBlank()) throw new OrderPlacementRequirementException("PHONE_MISSING", "Add a Kenyan phone number to your account before placing an order.");
+		if (!phone.matches("\\+254[17][0-9]{8}")) throw new OrderPlacementRequirementException("PHONE_INVALID", "Update your account with a valid Kenyan phone number before placing an order.");
+
 		CustomerCart cart = cartRepository.findByCustomerIdForUpdate(customerId)
 			.orElseThrow(() -> new ResponseStatusException(
 				HttpStatus.CONFLICT,

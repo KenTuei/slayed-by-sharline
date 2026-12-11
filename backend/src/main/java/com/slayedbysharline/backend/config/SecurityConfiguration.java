@@ -75,7 +75,9 @@ public class SecurityConfiguration {
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
-				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/email-verification/confirm").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/auth/google/link", "/api/auth/phone").hasRole("CUSTOMER")
+				.requestMatchers(HttpMethod.POST, "/api/auth/email-verification/request").hasRole("CUSTOMER")
 				.requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
 				.requestMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
 				.requestMatchers(HttpMethod.GET, "/api/uploads/**").permitAll()

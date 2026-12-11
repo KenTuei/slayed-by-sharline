@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import com.slayedbysharline.backend.auth.service.EmailAlreadyRegisteredException;
 import com.slayedbysharline.backend.auth.service.PasswordChangeException;
+import com.slayedbysharline.backend.auth.service.VerificationCooldownException;
 
 @RestControllerAdvice(assignableTypes = AuthController.class)
 public class AuthExceptionHandler {
@@ -34,6 +35,10 @@ public class AuthExceptionHandler {
 		return ResponseEntity.status(HttpStatus.CONFLICT)
 			.body(new AuthErrorResponse(exception.getMessage(), Map.of("email", exception.getMessage())));
 	}
+	@ExceptionHandler(IllegalArgumentException.class)
+	public ResponseEntity<AuthErrorResponse> handleRegistrationInput(IllegalArgumentException exception) { return ResponseEntity.badRequest().body(new AuthErrorResponse(exception.getMessage(), Map.of("phoneNumber", exception.getMessage()))); }
+	@ExceptionHandler(VerificationCooldownException.class)
+	public ResponseEntity<AuthErrorResponse> handleVerificationCooldown(VerificationCooldownException exception) { return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(new AuthErrorResponse(exception.getMessage(), Map.of())); }
 
 	@ExceptionHandler(AuthenticationException.class)
 	public ResponseEntity<AuthErrorResponse> handleAuthenticationFailure(AuthenticationException exception) {

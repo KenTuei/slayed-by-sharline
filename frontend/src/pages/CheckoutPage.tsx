@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import { StatefulButton } from '../components/ui/StatefulButton'
 import { updateCheckoutFieldFromEvent } from './checkout-field-change'
@@ -7,6 +7,9 @@ import { useAuth } from '../hooks/useAuth'
 import { useCart } from '../hooks/useCart'
 import { placeOrder } from '../services/cart'
 import type { CustomerOrder, DeliveryDetails } from '../services/cart'
+import { CartApiError } from '../services/cart'
+import { requestEmailVerification } from '../services/auth'
+import { getCheckoutAccountRequirement } from './checkout-requirements'
 
 const checkoutFields: Array<{
   key: keyof DeliveryDetails
@@ -31,9 +34,12 @@ function formatKes(amount: number) {
 }
 
 export function CheckoutPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { cart, isLoading, error: cartError, refreshCart } = useCart()
-  const [details, setDetails] = useState<DeliveryDetails>({
+  const restoredDetails = (location.state as { checkoutDetails?: DeliveryDetails } | null)?.checkoutDetails
+  const [details, setDetails] = useState<DeliveryDetails>(restoredDetails ?? {
     customerName: user?.fullName ?? '',
     customerEmail: user?.email ?? '',
     customerPhone: '',
@@ -44,16 +50,21 @@ export function CheckoutPage() {
   const [requestError, setRequestError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [order, setOrder] = useState<CustomerOrder | null>(null)
+  const [verificationNotice,setVerificationNotice]=useState('')
+  const [verificationBusy,setVerificationBusy]=useState(false)
+  const [accountRequirement,setAccountRequirement]=useState<string|undefined>()
 
   const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setIsSubmitting(true)
     setRequestError('')
+    setAccountRequirement(undefined)
     try {
       const createdOrder = await placeOrder(details)
       setOrder(createdOrder)
       await refreshCart()
     } catch (error: unknown) {
+      if(error instanceof CartApiError && ['EMAIL_UNVERIFIED','PHONE_MISSING','PHONE_INVALID'].includes(error.code ?? '')) setAccountRequirement(error.code)
       setRequestError(
         error instanceof Error
           ? error.message
@@ -140,6 +151,7 @@ export function CheckoutPage() {
           </div>
         ) : (
           <div className="mt-9 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            {accountRequirement && getCheckoutAccountRequirement(accountRequirement) && <div role="alert" className="lg:col-span-2 border border-[#d8c8b6] bg-[#fffaf0] p-5 text-sm text-brown"><p className="font-semibold">{getCheckoutAccountRequirement(accountRequirement)?.title}</p><p className="mt-1 text-[#806b5b]">{requestError}</p>{accountRequirement==='EMAIL_UNVERIFIED' ? <div className="mt-3 flex flex-wrap items-center gap-3"><button type="button" disabled={verificationBusy} onClick={()=>{setVerificationBusy(true);setVerificationNotice('');requestEmailVerification().then(()=>setVerificationNotice('Verification email sent. Open the link, then return here to place your order.')).catch((failure:unknown)=>setVerificationNotice(failure instanceof Error?failure.message:'We could not send the verification email.')).finally(()=>setVerificationBusy(false))}} className="min-h-10 rounded-full bg-brown px-4 font-semibold text-cream disabled:opacity-50">{verificationBusy?'Sending…':getCheckoutAccountRequirement(accountRequirement)?.action}</button>{verificationNotice&&<span role="status">{verificationNotice}</span>}</div> : <button type="button" onClick={()=>navigate('/account/complete-profile',{state:{returnTo:'/checkout',checkoutDetails:details}})} className="mt-3 min-h-10 rounded-full bg-brown px-4 font-semibold text-cream">{getCheckoutAccountRequirement(accountRequirement)?.action}</button>}</div>}
             <form
               className="space-y-5"
               onSubmit={submitOrder}
