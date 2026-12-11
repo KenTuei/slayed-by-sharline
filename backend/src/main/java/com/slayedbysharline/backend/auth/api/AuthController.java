@@ -17,6 +17,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
+import com.slayedbysharline.backend.auth.service.EmailVerificationService;
+import com.slayedbysharline.backend.auth.service.GoogleIdentityService;
 
 import com.slayedbysharline.backend.auth.api.ChangePasswordRequest;
 import com.slayedbysharline.backend.auth.domain.UserAccount;
@@ -33,6 +40,9 @@ public class AuthController {
 	private final AuthService authService;
 	private final JwtTokenService jwtTokenService;
 	private final AuthCookieService authCookieService;
+	@Autowired private EmailVerificationService verificationService;
+	@Autowired private UserAccountRepository userAccounts;
+	@Autowired private GoogleIdentityService googleIdentityService;
 
 	public AuthController(
 			AuthService authService,
@@ -69,17 +79,48 @@ public class AuthController {
 			@Valid @RequestBody RegisterRequest request,
 			HttpServletResponse response) {
 		UserAccount account = authService.register(request);
+		try { verificationService.issue(account); } catch (RuntimeException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Your account was created, but verification email could not be sent. Sign in and request another email."); }
 		setAuthCookie(response, account);
 		return ResponseEntity.status(HttpStatus.CREATED)
 			.cacheControl(CacheControl.noStore())
 			.body(AuthUserResponse.from(account));
 	}
 
+	@PostMapping("/email-verification/confirm")
+	public ResponseEntity<Void> confirmEmail(@RequestBody VerificationRequest request) {
+		try { verificationService.confirm(request.token()); return ResponseEntity.noContent().build(); }
+		catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage()); }
+	}
+
+	@PostMapping("/email-verification/request")
+	public ResponseEntity<Void> requestVerification(@AuthenticationPrincipal Jwt jwt) {
+		UserAccount account=userAccounts.findById(UUID.fromString(jwt.getSubject())).orElseThrow();
+		if (!account.isEmailVerified()) verificationService.issue(account);
+		return ResponseEntity.noContent().build();
+	}
+	public record VerificationRequest(String token) {}
+	public record GoogleCredentialRequest(String credential) {}
+	public record PhoneCompletionRequest(String phoneNumber) {}
+
+	@PostMapping("/google")
+	public ResponseEntity<AuthUserResponse> googleLogin(@Valid @RequestBody GoogleCredentialRequest request, HttpServletResponse response) {
+		var result=googleIdentityService.authenticate(request.credential()); setAuthCookie(response,result.account());
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AuthUserResponse.from(result.account()));
+	}
+	@PostMapping("/google/link")
+	public ResponseEntity<Void> linkGoogle(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody GoogleCredentialRequest request) {
+		googleIdentityService.link(UUID.fromString(jwt.getSubject()),request.credential()); return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+	}
+	@PostMapping("/phone")
+	public ResponseEntity<AuthUserResponse> completePhone(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody PhoneCompletionRequest request,HttpServletResponse response) {
+		UserAccount account=googleIdentityService.completePhone(UUID.fromString(jwt.getSubject()),request.phoneNumber()); setAuthCookie(response,account); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AuthUserResponse.from(account));
+	}
+
 	@PostMapping("/login")
 	public ResponseEntity<AuthUserResponse> login(
 			@Valid @RequestBody LoginRequest request,
 			HttpServletResponse response) {
-		UserAccount account = authService.authenticate(request.email(), request.password());
+		UserAccount account = authService.authenticate(request.identifier(), request.password());
 		setAuthCookie(response, account);
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.noStore())
@@ -88,15 +129,8 @@ public class AuthController {
 
 	@GetMapping("/me")
 	public ResponseEntity<AuthUserResponse> currentUser(@AuthenticationPrincipal Jwt jwt) {
-		List<UserRole> roles = jwt.getClaimAsStringList("roles").stream()
-			.map(UserRole::valueOf)
-			.sorted()
-			.toList();
-		AuthUserResponse currentUser = new AuthUserResponse(
-			UUID.fromString(jwt.getSubject()),
-			jwt.getClaimAsString("name"),
-			jwt.getClaimAsString("email"),
-			roles);
+		AuthUserResponse currentUser = userAccounts.findById(UUID.fromString(jwt.getSubject()))
+			.map(AuthUserResponse::from).orElseThrow();
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.noStore())
 			.body(currentUser);

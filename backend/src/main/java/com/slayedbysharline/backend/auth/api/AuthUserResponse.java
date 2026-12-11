@@ -10,6 +10,8 @@ public record AuthUserResponse(
 		UUID id,
 		String fullName,
 		String email,
+		String phoneNumber,
+		boolean emailVerified,
 		List<UserRole> roles) {
 
 	public static AuthUserResponse from(UserAccount account) {
@@ -17,6 +19,8 @@ public record AuthUserResponse(
 			account.getId(),
 			account.getFullName(),
 			account.getEmail(),
+			account.getPhoneNumber(),
+			account.isEmailVerified(),
 			account.getRoles().stream().sorted().toList());
 	}
 }

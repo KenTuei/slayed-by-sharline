@@ -36,6 +36,9 @@ import com.slayedbysharline.backend.auth.domain.UserRole;
 import com.slayedbysharline.backend.auth.security.AuthCookieService;
 import com.slayedbysharline.backend.auth.service.AuthService;
 import com.slayedbysharline.backend.auth.service.JwtTokenService;
+import com.slayedbysharline.backend.auth.service.EmailVerificationService;
+import com.slayedbysharline.backend.auth.service.GoogleIdentityService;
+import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
 import com.slayedbysharline.backend.config.SecurityConfiguration;
 
 @WebMvcTest(AuthController.class)
@@ -56,6 +59,9 @@ class AuthControllerTest {
 
 	@MockitoBean
 	private JwtDecoder jwtDecoder;
+	@MockitoBean private EmailVerificationService verificationService;
+	@MockitoBean private UserAccountRepository userAccounts;
+	@MockitoBean private GoogleIdentityService googleIdentityService;
 
 	@Test
 	void providesCsrfTokenAndSetsReadableCsrfCookie() throws Exception {
@@ -96,6 +102,7 @@ class AuthControllerTest {
 					{
 					  "fullName": "Amina Customer",
 					  "email": "amina@example.com",
+					  "phoneNumber": "0712345678",
 					  "password": "a-secure-password",
 					  "roles": ["ADMIN"]
 					}

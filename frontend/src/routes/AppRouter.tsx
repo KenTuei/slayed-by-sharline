@@ -5,6 +5,8 @@ import { DashboardLayout } from '../layouts/DashboardLayout'
 import { CustomerPortalLayout } from '../layouts/CustomerPortalLayout'
 import { StorefrontLayout } from '../layouts/StorefrontLayout'
 import { AuthPage } from '../pages/AuthPage'
+import { VerifyEmailPage } from '../pages/VerifyEmailPage'
+import { GooglePhoneCompletionPage } from '../pages/GooglePhoneCompletionPage'
 import { AdminDashboardPage } from '../pages/AdminDashboardPage'
 import { AdminCustomersPage } from '../pages/AdminCustomersPage'
 import { AdminStaffPage } from '../pages/AdminStaffPage'
@@ -66,6 +68,7 @@ export function AppRouter() {
             <Route path="addresses" element={<CustomerAddressesPage />} />
             <Route path="wishlist" element={<CustomerWishlistPage />} />
             <Route path="reviews" element={<CustomerReviewsPage />} />
+            <Route path="complete-profile" element={<GooglePhoneCompletionPage />} />
           </Route>
         </Route>
 
@@ -171,6 +174,7 @@ export function AppRouter() {
           <Route path="policies" element={<StorefrontPlaceholder title="Policies" description="Important store policies." />} />
           <Route path="login" element={<AuthPage mode="login" />} />
           <Route path="register" element={<AuthPage mode="register" />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

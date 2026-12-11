@@ -97,6 +97,7 @@ class CustomerOrderPostgresIntegrationTest {
 		UserAccount customer = userAccountRepository.saveAndFlush(new UserAccount(
 			"Hidden Product Customer", "hidden-" + token + "@example.test",
 			"test-password-hash", UserRole.CUSTOMER));
+		customer.verifyEmail(); customer.setPhoneNumber("+254712345678");
 		ProductCategory category = categoryRepository.findBySlugAndActiveTrue("womens-shoes").orElseThrow();
 		Product product = new Product(category, "hidden-product-" + token, "Hidden product",
 			"Test listing", ProductStatus.ACTIVE);
@@ -119,6 +120,7 @@ class CustomerOrderPostgresIntegrationTest {
 		UserAccount customer = userAccountRepository.saveAndFlush(new UserAccount(
 			"Unavailable Stock Customer", "unavailable-" + token + "@example.test",
 			"test-password-hash", UserRole.CUSTOMER));
+		customer.verifyEmail(); customer.setPhoneNumber("+254712345678");
 		ProductCategory category = categoryRepository.findBySlugAndActiveTrue("womens-shoes").orElseThrow();
 		Product product = productRepository.saveAndFlush(new Product(category,
 			"unavailable-product-" + token, "Unavailable product", "Test listing", ProductStatus.ACTIVE));
@@ -144,6 +146,7 @@ class CustomerOrderPostgresIntegrationTest {
 			"cart-integration-" + token + "@example.com",
 			"test-password-hash",
 			UserRole.CUSTOMER));
+		customer.verifyEmail(); customer.setPhoneNumber("+254712345678");
 		ProductCategory category = categoryRepository
 			.findBySlugAndActiveTrue("womens-shoes")
 			.orElseThrow();

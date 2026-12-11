@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 import type {
   AuthUser,
-  Credentials,
+  LoginCredentials,
   RegistrationDetails,
 } from '../services/auth'
 
@@ -9,8 +9,10 @@ export interface AuthContextValue {
   user: AuthUser | null
   isLoading: boolean
   initializationError: string | null
-  login: (credentials: Credentials) => Promise<AuthUser>
+  login: (credentials: LoginCredentials) => Promise<AuthUser>
   register: (details: RegistrationDetails) => Promise<AuthUser>
+  googleLogin: (credential: string) => Promise<AuthUser>
+  completePhone: (phoneNumber: string) => Promise<AuthUser>
   logout: () => Promise<void>
 }
 

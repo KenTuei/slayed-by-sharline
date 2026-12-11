@@ -13,6 +13,8 @@ import {
 import type {
   CustomerAddress, CustomerAddressInput, CustomerReview, EligibleReview,
 } from '../services/customer'
+import { GoogleIdentityButton } from '../components/auth/GoogleIdentityButton'
+import { linkGoogle } from '../services/auth'
 
 function AccountPageHeader({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
   return <header className="mb-7 border-b border-[#e5d8c8] pb-5"><p className="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-[#806b5b]">{eyebrow}</p><h2 className="mt-2 font-display text-3xl text-[#38271f] sm:text-4xl">{title}</h2><p className="mt-2 text-sm leading-6 text-[#806b5b]">{description}</p></header>
@@ -20,8 +22,10 @@ function AccountPageHeader({ eyebrow, title, description }: { eyebrow: string; t
 
 export function CustomerProfilePage() {
   const { user } = useAuth()
-  return <section className="py-8 sm:py-10"><PageContainer><AccountPageHeader eyebrow="My account" title="My profile" description="The account details associated with your Slayed By Sharline sign-in."/><div className="max-w-2xl rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-5 sm:p-7"><dl className="divide-y divide-[#eee4d9]"><div className="py-4 first:pt-0"><dt className="text-xs uppercase tracking-[0.12em] text-[#806b5b]">Full name</dt><dd className="mt-1 text-base font-semibold text-[#38271f]">{user?.fullName ?? 'Unavailable'}</dd></div><div className="py-4 last:pb-0"><dt className="text-xs uppercase tracking-[0.12em] text-[#806b5b]">Email address</dt><dd className="mt-1 break-all text-base font-semibold text-[#38271f]">{user?.email ?? 'Unavailable'}</dd></div></dl><Link to="/account/security" className="mt-6 inline-flex min-h-10 items-center border-b border-[#c6a77b] text-sm font-semibold text-[#604735]">Change password <span className="ml-2" aria-hidden="true">→</span></Link></div></PageContainer></section>
+  return <section className="py-8 sm:py-10"><PageContainer><AccountPageHeader eyebrow="My account" title="My profile" description="The account details associated with your Slayed By Sharline sign-in."/><div className="max-w-2xl rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-5 sm:p-7"><dl className="divide-y divide-[#eee4d9]"><div className="py-4 first:pt-0"><dt className="text-xs uppercase tracking-[0.12em] text-[#806b5b]">Full name</dt><dd className="mt-1 text-base font-semibold text-[#38271f]">{user?.fullName ?? 'Unavailable'}</dd></div><div className="py-4 last:pb-0"><dt className="text-xs uppercase tracking-[0.12em] text-[#806b5b]">Email address</dt><dd className="mt-1 break-all text-base font-semibold text-[#38271f]">{user?.email ?? 'Unavailable'}</dd></div></dl><Link to="/account/security" className="mt-6 inline-flex min-h-10 items-center border-b border-[#c6a77b] text-sm font-semibold text-[#604735]">Change password <span className="ml-2" aria-hidden="true">→</span></Link><GoogleAccountLink/></div></PageContainer></section>
 }
+
+function GoogleAccountLink(){const[notice,setNotice]=useState('');const[error,setError]=useState('');const[busy,setBusy]=useState(false);const credential=async(value:string)=>{setBusy(true);setError('');setNotice('');try{await linkGoogle(value);setNotice('Google is now linked to this SBS account.')}catch(failure:unknown){setError(failure instanceof Error?failure.message:'Google could not be linked.')}finally{setBusy(false)}};return <div className="mt-7 border-t border-[#eee4d9] pt-5"><h3 className="text-sm font-semibold text-[#49372b]">Link Google sign-in</h3><p className="mt-1 text-sm text-[#806b5b]">Sign in to this SBS account first, then link a verified Google identity using the same email address.</p><div className="mt-3"><GoogleIdentityButton onCredential={(value)=>void credential(value)} onError={setError} disabled={busy}/></div>{notice&&<p role="status" className="mt-2 text-sm text-emerald-800">{notice}</p>}{error&&<p role="alert" className="mt-2 text-sm text-red-800">{error}</p>}</div>}
 
 const blankAddress: CustomerAddressInput = { label: '', customerPhone: '', streetAddress: '', areaEstate: '', buildingOrLandmark: '', isDefault: false }
 

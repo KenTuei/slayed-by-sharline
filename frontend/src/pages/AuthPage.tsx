@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import { useAuth } from '../hooks/useAuth'
 import { AuthApiError, type UserRole } from '../services/auth'
+import { GoogleIdentityButton } from '../components/auth/GoogleIdentityButton'
 
 interface AuthPageProps {
   mode: 'login' | 'register'
@@ -10,7 +11,9 @@ interface AuthPageProps {
 
 interface AuthFormValues {
   fullName: string
+  phoneNumber: string
   email: string
+  identifier: string
   password: string
   confirmPassword: string
 }
@@ -55,18 +58,24 @@ function AuthFieldError({ id, message }: { id: string; message?: string }) {
 
 export function AuthPage({ mode }: AuthPageProps) {
   const isRegistration = mode === 'register'
-  const { user, isLoading, initializationError, login, register } = useAuth()
+  const { user, isLoading, initializationError, login, register, googleLogin } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const [values, setValues] = useState<AuthFormValues>({
     fullName: '',
+    phoneNumber: '',
     email: '',
+    identifier: '',
     password: '',
     confirmPassword: '',
   })
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [googleBusy,setGoogleBusy]=useState(false)
+
+  const handleGoogleCredential=useCallback(async(credential:string)=>{setGoogleBusy(true);setFormError('');try{const authenticated=await googleLogin(credential);navigate(authenticated.phoneNumber?'/account': '/account/complete-profile',{replace:true})}catch(error:unknown){setFormError(error instanceof Error?error.message:'Google sign-in could not be completed.')}finally{setGoogleBusy(false)}},[googleLogin,navigate])
+  const handleGoogleError=useCallback((message:string)=>setFormError(message),[])
 
   if (user && !isLoading) {
     return <Navigate to={defaultPathForRoles(user.roles)} replace />
@@ -99,10 +108,11 @@ export function AuthPage({ mode }: AuthPageProps) {
         ? await register({
             fullName: values.fullName.trim(),
             email: values.email.trim(),
+            phoneNumber: values.phoneNumber.trim(),
             password: values.password,
           })
         : await login({
-            email: values.email.trim(),
+            identifier: values.identifier.trim(),
             password: values.password,
           })
 
@@ -152,12 +162,22 @@ export function AuthPage({ mode }: AuthPageProps) {
             </p>
           )}
 
+          {!isRegistration && <div className="mt-6"><GoogleIdentityButton onCredential={handleGoogleCredential} onError={handleGoogleError} disabled={googleBusy||isLoading}/><p className="my-4 text-center text-xs font-semibold uppercase tracking-[0.2em] text-mocha">Or sign in with email or phone</p></div>}
+
           <form
             className="mt-7 space-y-5"
             noValidate
             onSubmit={handleSubmit}
             aria-busy={isSubmitting}
           >
+            {isRegistration && (
+              <div>
+                <label htmlFor="auth-phone" className="text-sm font-medium text-brown">Kenyan phone number</label>
+                <input id="auth-phone" name="phoneNumber" type="tel" autoComplete="tel" placeholder="07XXXXXXXX" required value={values.phoneNumber} onChange={(event) => updateField('phoneNumber', event.currentTarget.value)} className={inputClassName} />
+                <p className="mt-1 text-xs text-mocha">We’ll save this as your account contact number.</p>
+              </div>
+            )}
+
             {isRegistration && (
               <div>
                 <label htmlFor="auth-full-name" className="text-sm font-medium text-brown">
@@ -184,25 +204,25 @@ export function AuthPage({ mode }: AuthPageProps) {
             )}
 
             <div>
-              <label htmlFor="auth-email" className="text-sm font-medium text-brown">
-                Email address
+              <label htmlFor="auth-identifier" className="text-sm font-medium text-brown">
+                {isRegistration ? 'Email address' : 'Email address or phone number'}
               </label>
               <input
-                id="auth-email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                maxLength={254}
+                id="auth-identifier"
+                name={isRegistration ? 'email' : 'identifier'}
+                type={isRegistration ? 'email' : 'text'}
+                autoComplete={isRegistration ? 'email' : 'username'}
+                maxLength={isRegistration ? 254 : 254}
                 required
-                value={values.email}
-                onChange={(event) => updateField('email', event.currentTarget.value)}
-                aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
+                value={isRegistration ? values.email : values.identifier}
+                onChange={(event) => updateField(isRegistration ? 'email' : 'identifier', event.currentTarget.value)}
+                aria-invalid={Boolean(fieldErrors.email || fieldErrors.identifier)}
+                aria-describedby={(fieldErrors.email || fieldErrors.identifier) ? 'auth-email-error' : undefined}
                 className={inputClassName}
               />
               <AuthFieldError
                 id="auth-email-error"
-                message={fieldErrors.email}
+                message={fieldErrors.email || fieldErrors.identifier}
               />
             </div>
 
@@ -294,6 +314,7 @@ export function AuthPage({ mode }: AuthPageProps) {
                   : 'Sign in'}
             </button>
           </form>
+          {isRegistration && <p className="mt-4 rounded-xl bg-beige/60 p-4 text-sm leading-6 text-brown">You can browse and use your account right away. Verify your email before placing an order.</p>}
 
           <p className="mt-6 text-center text-sm text-mocha">
             {isRegistration ? 'Already have an account?' : 'New to Slayed By Sharline?'}{' '}

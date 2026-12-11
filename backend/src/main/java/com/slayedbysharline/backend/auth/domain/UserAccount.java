@@ -36,6 +36,12 @@ public class UserAccount {
 	@Column(nullable = false, length = 254)
 	private String email;
 
+	@Column(name = "phone_number", length = 20)
+	private String phoneNumber;
+
+	@Column(name = "email_verified", nullable = false)
+	private boolean emailVerified;
+
 	@Column(name = "password_hash", nullable = false, length = 512)
 	private String passwordHash;
 
@@ -103,6 +109,11 @@ public class UserAccount {
 	public String getEmail() {
 		return email;
 	}
+
+	public String getPhoneNumber() { return phoneNumber; }
+	public boolean isEmailVerified() { return emailVerified; }
+	public void setPhoneNumber(String phoneNumber) { this.phoneNumber = phoneNumber; }
+	public void verifyEmail() { this.emailVerified = true; }
 
 	public String getPasswordHash() {
 		return passwordHash;

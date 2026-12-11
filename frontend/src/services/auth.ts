@@ -7,15 +7,19 @@ export interface AuthUser {
   fullName: string
   email: string
   roles: UserRole[]
+  phoneNumber?: string | null
+  emailVerified?: boolean
 }
-
-export interface Credentials {
-  email: string
+export interface LoginCredentials {
+  identifier: string
   password: string
 }
 
-export interface RegistrationDetails extends Credentials {
+export interface RegistrationDetails {
   fullName: string
+  phoneNumber: string
+  email: string
+  password: string
 }
 
 export interface PasswordChange {
@@ -78,6 +82,8 @@ function parseUser(value: unknown): AuthUser {
     fullName: value.fullName,
     email: value.email,
     roles: value.roles,
+    phoneNumber: typeof value.phoneNumber === 'string' ? value.phoneNumber : null,
+    emailVerified: value.emailVerified === true,
   }
 }
 
@@ -122,7 +128,7 @@ async function readError(response: Response): Promise<AuthApiError> {
 
 async function sendCredentials(
   path: string,
-  credentials: Credentials | RegistrationDetails,
+  credentials: LoginCredentials | RegistrationDetails,
 ): Promise<AuthUser> {
   const csrfToken = await getCsrfToken()
   let response: Response
@@ -156,9 +162,26 @@ export function register(details: RegistrationDetails): Promise<AuthUser> {
   return sendCredentials('/api/auth/register', details)
 }
 
-export function login(credentials: Credentials): Promise<AuthUser> {
+export function login(credentials: LoginCredentials): Promise<AuthUser> {
   return sendCredentials('/api/auth/login', credentials)
 }
+
+export async function confirmEmailVerification(token: string): Promise<void> {
+  const csrf = await getCsrfToken()
+  const response = await fetch(getApiUrl('/api/auth/email-verification/confirm'), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', [csrf.headerName]: csrf.token }, body: JSON.stringify({ token }) })
+  if (!response.ok) throw await readError(response)
+}
+
+export async function requestEmailVerification(): Promise<void> {
+  const csrf = await getCsrfToken()
+  const response = await fetch(getApiUrl('/api/auth/email-verification/request'), { method: 'POST', credentials: 'include', headers: { [csrf.headerName]: csrf.token } })
+  if (!response.ok) throw await readError(response)
+}
+
+async function authMutation(path:string, body:unknown):Promise<AuthUser>{const csrf=await getCsrfToken();const response=await fetch(getApiUrl(path),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',[csrf.headerName]:csrf.token},body:JSON.stringify(body)});if(!response.ok)throw await readError(response);return readUser(response)}
+export function googleLogin(credential:string):Promise<AuthUser>{return authMutation('/api/auth/google',{credential})}
+export function completePhone(phoneNumber:string):Promise<AuthUser>{return authMutation('/api/auth/phone',{phoneNumber})}
+export async function linkGoogle(credential:string):Promise<void>{const csrf=await getCsrfToken();const response=await fetch(getApiUrl('/api/auth/google/link'),{method:'POST',credentials:'include',headers:{'Content-Type':'application/json',[csrf.headerName]:csrf.token},body:JSON.stringify({credential})});if(!response.ok)throw await readError(response)}
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
   let response: Response
