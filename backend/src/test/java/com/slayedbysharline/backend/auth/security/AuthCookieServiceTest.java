@@ -32,4 +32,15 @@ class AuthCookieServiceTest {
 			IllegalArgumentException.class,
 			() -> new AuthCookieService(false, "None"));
 	}
+
+	@Test
+	void createsAndClearsCrossSiteRefreshCookieWithMatchingSecurityAttributes() {
+		AuthCookieService cookieService = new AuthCookieService(true, "None");
+
+		String issued = cookieService.createRefreshCookie("opaque-refresh", Duration.ofHours(12)).toString();
+		String cleared = cookieService.clearRefreshCookie().toString();
+
+		assertThat(issued).contains("SBS-REFRESH=opaque-refresh", "Path=/api/auth", "HttpOnly", "Secure", "SameSite=None", "Max-Age=43200");
+		assertThat(cleared).contains("SBS-REFRESH=", "Path=/api/auth", "HttpOnly", "Secure", "SameSite=None", "Max-Age=0");
+	}
 }

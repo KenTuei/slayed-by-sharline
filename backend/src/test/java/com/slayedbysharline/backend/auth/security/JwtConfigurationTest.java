@@ -9,6 +9,7 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -16,7 +17,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 
 import com.slayedbysharline.backend.auth.domain.UserAccount;
+import com.slayedbysharline.backend.auth.domain.AuthSession;
 import com.slayedbysharline.backend.auth.domain.UserRole;
+import com.slayedbysharline.backend.auth.persistence.AuthSessionRepository;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
 import com.slayedbysharline.backend.auth.service.JwtTokenService;
 
@@ -31,10 +34,12 @@ class JwtConfigurationTest {
 		var secretKey = configuration.authJwtSecretKey(Base64.getEncoder().encodeToString(secretBytes));
 		JwtEncoder encoder = configuration.authJwtEncoder(secretKey);
 		UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
+		AuthSessionRepository authSessionRepository = mock(AuthSessionRepository.class);
 		JwtDecoder decoder = configuration.authJwtDecoder(
 			secretKey,
 			"test-issuer",
-			userAccountRepository);
+			userAccountRepository,
+			authSessionRepository);
 		UserAccount account = mock(UserAccount.class);
 		UUID accountId = UUID.fromString("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841");
 		when(account.getId()).thenReturn(accountId);
@@ -44,13 +49,21 @@ class JwtConfigurationTest {
 		when(account.isEnabled()).thenReturn(true);
 		when(account.getAuthVersion()).thenReturn(0);
 		when(userAccountRepository.findById(accountId)).thenReturn(Optional.of(account));
+		UUID sessionId = UUID.randomUUID();
+		AuthSession session = mock(AuthSession.class);
+		when(session.getAuthVersion()).thenReturn(0);
+		when(session.getLastActivityAt()).thenReturn(Instant.now().minusSeconds(60), Instant.now().minusSeconds(31 * 60));
+		when(session.getAbsoluteExpiresAt()).thenReturn(Instant.now().plusSeconds(3600));
+		when(authSessionRepository.findByIdAndAccountId(sessionId, accountId)).thenReturn(Optional.of(session));
 		JwtTokenService tokenService = new JwtTokenService(encoder, "test-issuer", 15);
 
-		var decodedToken = decoder.decode(tokenService.createToken(account));
+		var decodedToken = decoder.decode(tokenService.createToken(account, Instant.now().plusSeconds(900), sessionId));
 
 		assertThat(decodedToken.getSubject()).isEqualTo(account.getId().toString());
 		assertThat(decodedToken.getClaimAsStringList("roles")).containsExactly("CUSTOMER");
 		assertThat(decodedToken.getExpiresAt()).isNotNull();
+		assertThrows(JwtException.class, () -> decoder.decode(
+			tokenService.createToken(account, Instant.now().plusSeconds(900), sessionId)));
 	}
 
 	@Test
@@ -69,10 +82,12 @@ class JwtConfigurationTest {
 		var secretKey = configuration.authJwtSecretKey(Base64.getEncoder().encodeToString(secretBytes));
 		JwtEncoder encoder = configuration.authJwtEncoder(secretKey);
 		UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
+		AuthSessionRepository authSessionRepository = mock(AuthSessionRepository.class);
 		JwtDecoder decoder = configuration.authJwtDecoder(
 			secretKey,
 			"test-issuer",
-			userAccountRepository);
+			userAccountRepository,
+			authSessionRepository);
 		UserAccount account = mock(UserAccount.class);
 		UUID accountId = UUID.randomUUID();
 		when(account.getId()).thenReturn(accountId);
@@ -83,7 +98,7 @@ class JwtConfigurationTest {
 		when(account.isEnabled()).thenReturn(true);
 		when(userAccountRepository.findById(accountId)).thenReturn(Optional.of(account));
 		JwtTokenService tokenService = new JwtTokenService(encoder, "test-issuer", 15);
-		String token = tokenService.createToken(account);
+		String token = tokenService.createToken(account, Instant.now().plusSeconds(900), UUID.randomUUID());
 
 		assertThrows(JwtException.class, () -> decoder.decode(token));
 	}

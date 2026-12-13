@@ -1,9 +1,12 @@
 import { getApiUrl, getCsrfToken } from './api'
 
 export class AdminImagesApiError extends Error {
-  constructor(message: string) {
+  readonly status?: number
+
+  constructor(message: string, status?: number) {
     super(message)
     this.name = 'AdminImagesApiError'
+    this.status = status
   }
 }
 
@@ -52,7 +55,7 @@ async function request(
   }
 
   if (!response.ok) {
-    throw new AdminImagesApiError(await readErrorBody(response))
+    throw new AdminImagesApiError(await readErrorBody(response), response.status)
   }
   return response
 }
@@ -125,17 +128,17 @@ export async function uploadProductImage(
         try {
           const error = JSON.parse(xhr.responseText) as unknown
           if (isRecord(error)) {
-            reject(new AdminImagesApiError(
+            const message =
               typeof error.detail === 'string' ? error.detail :
                 typeof error.message === 'string' ? error.message :
-                  'We could not complete this image request. Please try again.',
-            ))
+                  'We could not complete this image request. Please try again.'
+            reject(new AdminImagesApiError(message, xhr.status))
             return
           }
         } catch {
           // Use a clear fallback when the server does not return JSON.
         }
-        reject(new AdminImagesApiError('We could not complete this image request. Please try again.'))
+        reject(new AdminImagesApiError('We could not complete this image request. Please try again.', xhr.status))
         return
       }
       try {

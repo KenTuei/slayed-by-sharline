@@ -2,6 +2,7 @@ package com.slayedbysharline.backend.auth.service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -32,17 +33,20 @@ public class JwtTokenService {
 		this.lifetime = Duration.ofMinutes(lifetimeMinutes);
 	}
 
-	public String createToken(UserAccount account) {
+	public String createToken(UserAccount account, Instant absoluteExpiry, UUID sessionId) {
 		Instant issuedAt = Instant.now();
+		Instant expiresAt = issuedAt.plus(lifetime);
+		if (absoluteExpiry.isBefore(expiresAt)) expiresAt = absoluteExpiry;
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 			.issuer(issuer)
 			.issuedAt(issuedAt)
-			.expiresAt(issuedAt.plus(lifetime))
+			.expiresAt(expiresAt)
 			.subject(account.getId().toString())
 			.claim("email", account.getEmail())
 			.claim("name", account.getFullName())
 			.claim("roles", account.getRoles().stream().map(Enum::name).sorted().toList())
 			.claim("authVersion", account.getAuthVersion())
+			.claim("sid", sessionId.toString())
 			.build();
 		JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
 		return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

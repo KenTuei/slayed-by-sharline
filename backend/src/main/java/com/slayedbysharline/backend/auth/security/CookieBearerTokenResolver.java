@@ -13,6 +13,18 @@ public class CookieBearerTokenResolver implements BearerTokenResolver {
 
 	@Override
 	public String resolve(HttpServletRequest request) {
+		String path = request.getRequestURI();
+		if ("/api/auth/csrf".equals(path)
+				|| "/api/auth/login".equals(path)
+				|| "/api/auth/register".equals(path)
+				|| "/api/auth/google".equals(path)
+				|| "/api/auth/email-verification/confirm".equals(path)
+				|| "/api/auth/session/renew".equals(path)
+				|| "/api/auth/logout".equals(path)) {
+			// Expired access cookies must not prevent public sign-in/CSRF/logout or
+			// the refresh endpoint from validating its separate opaque cookie.
+			return null;
+		}
 		Cookie[] cookies = request.getCookies();
 		if (cookies == null) {
 			return null;

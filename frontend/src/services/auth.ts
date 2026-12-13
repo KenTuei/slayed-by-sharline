@@ -9,6 +9,8 @@ export interface AuthUser {
   roles: UserRole[]
   phoneNumber?: string | null
   emailVerified?: boolean
+  sessionExpiresAt?: string
+  sessionIdleExpiresAt?: string
 }
 export interface LoginCredentials {
   identifier: string
@@ -84,6 +86,7 @@ function parseUser(value: unknown): AuthUser {
     roles: value.roles,
     phoneNumber: typeof value.phoneNumber === 'string' ? value.phoneNumber : null,
     emailVerified: value.emailVerified === true,
+    sessionExpiresAt: undefined,
   }
 }
 
@@ -94,7 +97,33 @@ async function readUser(response: Response): Promise<AuthUser> {
   } catch {
     throw new Error('The server returned an unreadable account response.')
   }
-  return parseUser(responseBody)
+  return {
+    ...parseUser(responseBody),
+    sessionExpiresAt: response.headers.get('X-SBS-SESSION-EXPIRES-AT') ?? undefined,
+    sessionIdleExpiresAt: response.headers.get('X-SBS-SESSION-IDLE-EXPIRES-AT') ?? undefined,
+  }
+}
+
+export async function renewAuthSession(): Promise<{ absoluteExpiry: string; idleExpiry: string } | null> {
+  const csrfToken = await getCsrfToken()
+  let response: Response
+  try {
+    response = await fetch(getApiUrl('/api/auth/session/renew'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json', [csrfToken.headerName]: csrfToken.token },
+    })
+  } catch {
+    throw new AuthApiError('We could not reach the server to renew your session.', 0)
+  }
+  if (!response.ok) {
+    if (response.status === 401) return null
+    throw await readError(response)
+  }
+  const absoluteExpiry = response.headers.get('X-SBS-SESSION-EXPIRES-AT')
+  const idleExpiry = response.headers.get('X-SBS-SESSION-IDLE-EXPIRES-AT')
+  if (!absoluteExpiry || !idleExpiry) throw new Error('The server returned incomplete session renewal details.')
+  return { absoluteExpiry, idleExpiry }
 }
 
 async function readError(response: Response): Promise<AuthApiError> {
@@ -197,7 +226,19 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     )
   }
 
-  if (response.status === 401) return null
+  if (response.status === 401) {
+    const renewed = await renewAuthSession()
+    if (!renewed) return null
+    try {
+      response = await fetch(getApiUrl('/api/auth/me'), {
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      })
+    } catch {
+      throw new AuthApiError('We could not reach the server to check your sign-in status.', 0)
+    }
+    if (response.status === 401) return null
+  }
   if (!response.ok) throw await readError(response)
   return readUser(response)
 }
