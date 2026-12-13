@@ -7,7 +7,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -15,8 +18,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockCookie;
 
 import com.slayedbysharline.backend.admin.service.AdminProductService;
 import com.slayedbysharline.backend.config.SecurityConfiguration;
@@ -50,5 +55,23 @@ class AdminProductAuthenticationTest {
 				.string("Access-Control-Allow-Origin", "https://slayed-by-sharline.vercel.app"))
 			.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
 				.string("Access-Control-Allow-Credentials", "true"));
+	}
+
+	@Test
+	void cookieJwtRolesClaimGrantsAdminAuthority() throws Exception {
+		Instant now = Instant.now();
+		Jwt adminToken = Jwt.withTokenValue("signed-admin-token")
+			.header("alg", "HS256")
+			.issuer("slayed-by-sharline")
+			.subject(UUID.randomUUID().toString())
+			.issuedAt(now)
+			.expiresAt(now.plusSeconds(300))
+			.claim("roles", List.of("ADMIN"))
+			.build();
+		when(jwtDecoder.decode("signed-admin-token")).thenReturn(adminToken);
+
+		mockMvc.perform(get("/api/admin/products")
+				.cookie(new MockCookie("SBS-AUTH", "signed-admin-token")))
+			.andExpect(status().isOk());
 	}
 }
