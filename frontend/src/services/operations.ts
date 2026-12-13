@@ -133,7 +133,7 @@ export function getOperationsOverview(): Promise<OperationsOverview> {
 export function getOperationsProducts(): Promise<OperationsProduct[]> { return request('/api/operations/products') }
 export function getOperationsLowStockThreshold():Promise<number>{return request('/api/operations/products/inventory-settings/low-stock-threshold')}
 export function adjustOperationsStock(variantId:string, quantity:number, reason:string):Promise<OperationsProduct[]> { return request(`/api/operations/products/variants/${variantId}/stock`,'PATCH',{quantity,reason}) }
-export function updateOperationsPrice(variantId:string, priceKes:number):Promise<OperationsProduct[]> { return request(`/api/operations/products/variants/${variantId}/price`,'PATCH',{priceKes}) }
+export function setOperationsVariantAvailability(variantId:string, available:boolean):Promise<OperationsProduct[]> { return request(`/api/operations/products/variants/${variantId}/availability`,'PATCH',{available}) }
 export function getOperationsStockHistory():Promise<OperationsStockHistory[]> { return request('/api/operations/products/stock-adjustments') }
 export function getOperationsPriceHistory():Promise<OperationsPriceHistory[]> { return request('/api/operations/products/price-changes') }
 export function getOperationsOffers():Promise<OperationsOffer[]> { return request('/api/operations/offers') }

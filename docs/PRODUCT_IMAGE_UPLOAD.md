@@ -34,6 +34,10 @@ cd backend
 docker compose up -d db
 .\mvnw.cmd spring-boot:run
 ```
+powershell
+docker compose -f .\backend\compose.yaml up -d db
+docker compose -f .\backend\compose.yaml ps
+.\backend\mvnw.cmd -f .\backend\pom.xml spring-boot:run
 
 Use a second terminal for the frontend:
 

@@ -16,5 +16,5 @@ public class OperationsProductController {
  @GetMapping("/stock-adjustments") public List<OperationsProductService.StockAdjustmentView> stockHistory() { return service.stockHistory(); }
  @GetMapping("/price-changes") public List<OperationsProductService.PriceChangeView> priceHistory() { return service.priceHistory(); }
  @PatchMapping("/variants/{variantId}/stock") public List<OperationsProductResponse> updateStock(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId, @Valid @RequestBody OperationsStockRequest request) { return service.updateStock(variantId, request, UUID.fromString(jwt.getSubject())); }
- @PatchMapping("/variants/{variantId}/price") public List<OperationsProductResponse> updatePrice(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId, @Valid @RequestBody OperationsPriceRequest request) { return service.updatePrice(variantId, request.priceKes(), UUID.fromString(jwt.getSubject())); }
+ @PatchMapping("/variants/{variantId}/availability") public List<OperationsProductResponse> updateAvailability(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID variantId, @Valid @RequestBody OperationsVariantAvailabilityRequest request) { return service.updateAvailability(variantId, request.available(), UUID.fromString(jwt.getSubject())); }
 }

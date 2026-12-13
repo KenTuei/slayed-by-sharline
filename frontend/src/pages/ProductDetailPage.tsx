@@ -14,6 +14,7 @@ import {
   getProduct,
 } from '../services/catalogue'
 import { getAdminProductPreview } from '../services/admin'
+import { isProductVariantOrderable } from './product-variant-availability'
 import type {
   ProductDetailResponse,
   ProductVariantResponse,
@@ -36,10 +37,12 @@ function VariantChoice({
   variant,
   selected,
   onSelect,
+  disabled,
 }: {
   variant: ProductVariantResponse
   selected: boolean
   onSelect: () => void
+  disabled: boolean
 }) {
   const attributes = [variant.sizeLabel, variant.colorName].filter(Boolean)
   const availability = variant.readyStockAvailable
@@ -52,8 +55,9 @@ function VariantChoice({
     <button
       type="button"
       aria-pressed={selected}
+      disabled={disabled}
       onClick={onSelect}
-      className={`min-h-16 border px-4 py-3 text-left transition-colors ${
+      className={`min-h-16 border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         selected
           ? 'border-brown bg-beige/70'
           : 'border-sand/60 bg-cream hover:border-brown'
@@ -161,12 +165,13 @@ function ProductDetails({ slug, adminPreview }: { slug: string; adminPreview: bo
   const { product } = state
   const selectedVariant =
     product.variants.find((variant) => variant.id === selectedVariantId) ??
+    product.variants.find(isProductVariantOrderable) ??
     product.variants[0]
   const images = product.images
   const activeImage = images[selectedImageIndex]
   const categoryPath = `/shop/${product.product.category.slug}`
   const isAvailable =
-    selectedVariant?.readyStockAvailable || selectedVariant?.preorderAvailable
+    selectedVariant ? isProductVariantOrderable(selectedVariant) : false
 
   const handleAddToBag = async () => {
     if (!selectedVariant || !isAvailable) return
@@ -302,6 +307,7 @@ function ProductDetails({ slug, adminPreview }: { slug: string; adminPreview: bo
                         (selectedVariant?.id ?? null) === variant.id
                       }
                       onSelect={() => setSelectedVariantId(variant.id)}
+                      disabled={!isProductVariantOrderable(variant)}
                     />
                   ))}
                 </div>

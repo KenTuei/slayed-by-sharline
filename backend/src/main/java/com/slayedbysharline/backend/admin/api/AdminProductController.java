@@ -57,6 +57,15 @@ public class AdminProductController {
 		return adminProductService.createProduct(request);
 	}
 
+	@PostMapping("/bulk")
+	@ResponseStatus(HttpStatus.CREATED)
+	public AdminProductResponse createProductWithVariants(
+			@AuthenticationPrincipal Jwt jwt,
+			@Valid @RequestBody AdminBulkProductCreateRequest request) {
+		return adminProductService.createProductWithVariants(request,
+			UUID.fromString(jwt.getSubject()));
+	}
+
 	@PutMapping("/{productId}")
 	public AdminProductResponse updateProduct(
 			@PathVariable UUID productId,
@@ -80,5 +89,14 @@ public class AdminProductController {
 			@PathVariable UUID variantId,
 			@Valid @RequestBody AdminProductVariantRequest request) {
 		return adminProductService.updateVariant(productId, variantId, request, UUID.fromString(jwt.getSubject()));
+	}
+
+	@PutMapping("/{productId}/variants/bulk")
+	public AdminProductResponse updateVariantsInBulk(
+			@AuthenticationPrincipal Jwt jwt,
+			@PathVariable UUID productId,
+			@Valid @RequestBody AdminProductVariantBulkUpdateRequest request) {
+		return adminProductService.updateVariantsInBulk(productId, request,
+			UUID.fromString(jwt.getSubject()));
 	}
 }

@@ -17,6 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 import com.slayedbysharline.backend.admin.api.AdminProductRequest;
 import com.slayedbysharline.backend.admin.api.AdminProductUpdateRequest;
 import com.slayedbysharline.backend.admin.api.AdminProductVariantRequest;
+import com.slayedbysharline.backend.admin.api.AdminBulkProductCreateRequest;
+import com.slayedbysharline.backend.admin.api.AdminProductVariantBulkItemRequest;
+import com.slayedbysharline.backend.admin.api.AdminProductVariantBulkUpdateRequest;
 import com.slayedbysharline.backend.admin.api.AdminStaffRequest;
 import com.slayedbysharline.backend.admin.service.AdminCustomerService;
 import com.slayedbysharline.backend.admin.service.AdminProductService;
@@ -250,6 +253,66 @@ class AdminProductPostgresIntegrationTest {
 			assertThat(variant.sizeLabel()).isEqualTo("41");
 			assertThat(variant.stockOnHand()).isEqualTo(2);
 			assertThat(variant.active()).isTrue();
+		});
+	}
+
+	@Test
+	@Transactional
+	void createsAndUpdatesShoeSizeColourMatrixWithoutRemovingHistoricalVariants() {
+		var category = categoryRepository.findBySlugAndActiveTrue("womens-shoes").orElseThrow();
+		String token = UUID.randomUUID().toString();
+		UserAccount administrator = userAccountRepository.saveAndFlush(new UserAccount(
+			"Bulk Inventory Administrator", "bulk-admin-" + token + "@example.test",
+			"test-password-hash", UserRole.ADMIN));
+		AdminProductRequest product = new AdminProductRequest(
+			"Bulk matrix product", "bulk-matrix-" + token,
+			"Bulk inventory integration test product.", category.getSlug());
+		var request = new AdminBulkProductCreateRequest(product, java.util.List.of(
+			new AdminProductVariantRequest("", "36", "Black", new BigDecimal("2400.00"),
+				null, 3, false, true, "Opening stock"),
+			new AdminProductVariantRequest("", "36", "Brown", new BigDecimal("2400.00"),
+				null, 0, false, true, null),
+			new AdminProductVariantRequest("", "37", "Black", new BigDecimal("2400.00"),
+				null, 5, false, true, "Opening stock")));
+
+		var created = adminProductService.createProductWithVariants(request, administrator.getId());
+		assertThat(created.variants()).hasSize(3);
+		assertThat(created.totalAvailableStock()).isEqualTo(8);
+		assertThat(created.variants()).extracting(variant -> variant.sku()).doesNotHaveDuplicates();
+		assertThat(created.variants()).anySatisfy(variant -> {
+			assertThat(variant.sizeLabel()).isEqualTo("36");
+			assertThat(variant.colorName()).isEqualTo("Brown");
+			assertThat(variant.stockOnHand()).isZero();
+			assertThat(variant.active()).isTrue();
+		});
+
+		var first = created.variants().stream().filter(v -> v.sizeLabel().equals("36")
+			&& v.colorName().equals("Black")).findFirst().orElseThrow();
+		var second = created.variants().stream().filter(v -> v.sizeLabel().equals("36")
+			&& v.colorName().equals("Brown")).findFirst().orElseThrow();
+		var omitted = created.variants().stream().filter(v -> v.sizeLabel().equals("37")).findFirst().orElseThrow();
+		var update = new AdminProductVariantBulkUpdateRequest(java.util.List.of(
+			new AdminProductVariantBulkItemRequest(first.id(), new AdminProductVariantRequest(
+				first.sku(), first.sizeLabel(), first.colorName(), first.priceKes(),
+				first.unitCostKes(), 2, false, true, "Cycle count correction")),
+			new AdminProductVariantBulkItemRequest(second.id(), new AdminProductVariantRequest(
+				second.sku(), second.sizeLabel(), second.colorName(), second.priceKes(),
+				second.unitCostKes(), 0, false, false, null))));
+		var updated = adminProductService.updateVariantsInBulk(created.id(), update, administrator.getId());
+
+		assertThat(updated.variants()).hasSize(3);
+		assertThat(updated.variants()).anySatisfy(variant -> {
+			assertThat(variant.id()).isEqualTo(first.id());
+			assertThat(variant.stockOnHand()).isEqualTo(2);
+			assertThat(variant.active()).isTrue();
+		});
+		assertThat(updated.variants()).anySatisfy(variant -> {
+			assertThat(variant.id()).isEqualTo(second.id());
+			assertThat(variant.active()).isFalse();
+		});
+		assertThat(updated.variants()).anySatisfy(variant -> {
+			assertThat(variant.id()).isEqualTo(omitted.id());
+			assertThat(variant.active()).isFalse();
 		});
 	}
 }
