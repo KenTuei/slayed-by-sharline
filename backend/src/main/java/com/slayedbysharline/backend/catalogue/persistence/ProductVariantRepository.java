@@ -30,6 +30,16 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
 	List<ProductVariant> findAllByProduct_IdOrderBySkuAsc(UUID productId);
 
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("""
+		select variant
+		from ProductVariant variant
+		join fetch variant.product product
+		where product.id = :productId
+		order by variant.id
+		""")
+	List<ProductVariant> findAllByProductIdForUpdate(@Param("productId") UUID productId);
+
 	List<ProductVariant> findAllByProduct_IdInOrderByProduct_IdAscSkuAsc(
 			Collection<UUID> productIds);
 

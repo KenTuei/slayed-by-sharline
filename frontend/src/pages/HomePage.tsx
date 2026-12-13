@@ -1,9 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { PageContainer } from '../components/common/PageContainer'
 import { ProductSummaryPrice } from '../components/storefront/ProductSummaryPrice'
-import { AppleCardsCarousel } from '../components/ui/AppleCardsCarousel'
 import { GlareCard } from '../components/ui/GlareCard'
 import { HeroParallax } from '../components/ui/HeroParallax'
 import { StickyScrollReveal } from '../components/ui/StickyScrollReveal'
@@ -120,12 +119,7 @@ const categories: Array<{
   },
 ]
 
-const featuredCategorySlugs = [
-  'womens-shoes',
-  'mens-shoes',
-  'sporty-footwear',
-  'handbags',
-]
+const LATEST_PRODUCT_LIMIT = 4
 
 function formatKes(amount: number) {
   return new Intl.NumberFormat('en-KE', {
@@ -135,11 +129,12 @@ function formatKes(amount: number) {
   }).format(amount)
 }
 
-function FeaturedProductsSection() {
+function LatestProductsSection() {
   const [products, setProducts] = useState<ProductSummaryResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
+  const reduceMotion = useReducedMotion()
   usePromotionRevalidation(
     products.map((product) => product.promotionRevalidateAfterMs),
     () => setRetryCount((count) => count + 1),
@@ -148,25 +143,17 @@ function FeaturedProductsSection() {
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.allSettled(
-      featuredCategorySlugs.map((slug) =>
-        getProducts(slug, { sort: 'newest', featured: true }, controller.signal),
-      ),
-    )
-      .then((results) => {
+    getProducts(undefined, { sort: 'newest' }, controller.signal)
+      .then((page) => {
         if (controller.signal.aborted) return
-        const fulfilled = results.filter(
-          (result): result is PromiseFulfilledResult<Awaited<ReturnType<typeof getProducts>>> =>
-            result.status === 'fulfilled',
-        )
-        const failedCount = results.length - fulfilled.length
-        setProducts(fulfilled.flatMap(({ value }) => value.content.slice(0, 1)))
+        setProducts(page.content.slice(0, LATEST_PRODUCT_LIMIT))
+        setLoadError('')
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return
+        setProducts([])
         setLoadError(
-          failedCount > 0
-            ? fulfilled.length > 0
-              ? 'Some featured collections could not be loaded.'
-              : 'Featured products could not be loaded.'
-            : '',
+          error instanceof Error ? error.message : 'Latest products could not be loaded.',
         )
       })
       .finally(() => {
@@ -202,61 +189,83 @@ function FeaturedProductsSection() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-6">
+        <div
+          role="region"
+          aria-label="Latest products"
+          tabIndex={0}
+          className="grid grid-flow-col auto-cols-[min(76vw,19rem)] snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[min(42vw,22rem)] md:grid-flow-row md:grid-cols-2 md:auto-cols-auto md:overflow-visible md:pb-0 lg:grid-cols-4 lg:gap-6"
+        >
           {isLoading
-            ? featuredCategorySlugs.map((slug) => (
-                <div key={slug} aria-hidden="true" className="animate-pulse">
-                  <div className="aspect-[4/5] bg-beige" />
-                  <div className="mt-4 h-3 w-1/3 bg-beige" />
-                  <div className="mt-3 h-5 w-4/5 bg-beige" />
-                  <div className="mt-3 h-4 w-1/2 bg-beige" />
+            ? Array.from({ length: LATEST_PRODUCT_LIMIT }, (_, index) => (
+                <div key={index} aria-hidden="true" className="min-w-0 snap-start animate-pulse">
+                  <div className="aspect-[4/5] rounded-tl-[2rem] rounded-br-[2rem] bg-beige" />
+                  <div className="mt-4 h-3 w-1/3 rounded bg-beige" />
+                  <div className="mt-3 h-5 w-4/5 rounded bg-beige" />
+                  <div className="mt-3 h-4 w-1/2 rounded bg-beige" />
                 </div>
               ))
-            : products.map((product) => (
-    <GlareCard key={product.id} className="min-w-0">
-      <div className="relative">
-        <Link
-          to={`/products/${product.slug}`}
-          className="group block focus-visible:outline-offset-4"
-        >
-          <div className="relative aspect-[4/5] overflow-hidden bg-beige">
-            {product.primaryImage && !product.primaryImage.altText.startsWith('Representative stock photo:') ? (
-              <img
-                src={product.primaryImage.location}
-                alt={product.primaryImage.altText}
-                loading="lazy"
-                decoding="async"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-              />
-            ) : (
-              <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
-                Product photography coming soon
-              </div>
-            )}
-          </div>
-          <p className="mt-4 text-xs font-medium uppercase tracking-[0.14em] text-mocha">
-            {product.category.name}
-          </p>
-          <h3 className="mt-1 font-display text-lg leading-snug text-brown sm:text-xl">
-            {product.name}
-          </h3>
-          <ProductSummaryPrice product={product} formatPrice={formatKes} />
-        </Link>
+            : products.map((product, index) => (
+                <motion.article
+                  key={product.id}
+                  initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{
+                    duration: reduceMotion ? 0 : 0.4,
+                    delay: reduceMotion ? 0 : index * 0.07,
+                    ease: [0.2, 0.7, 0.2, 1],
+                  }}
+                  className="group min-w-0 snap-start"
+                >
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-tl-[2rem] rounded-br-[2rem] bg-beige">
+                    <Link
+                      to={`/products/${product.slug}`}
+                      aria-label={`View ${product.name}`}
+                      className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+                    >
+                      {product.primaryImage && !product.primaryImage.altText.startsWith('Representative stock photo:') ? (
+                        <img
+                          src={product.primaryImage.location}
+                          alt={product.primaryImage.altText}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04] group-focus-within:scale-[1.02] motion-reduce:transition-none"
+                        />
+                      ) : (
+                        <div className="grid h-full place-items-center px-4 text-center text-sm text-mocha">
+                          Product photography coming soon
+                        </div>
+                      )}
+                    </Link>
+                    <div className="absolute right-3 top-3 z-10">
+                      <WishlistButton
+                        productId={product.id}
+                        productName={product.name}
+                      />
+                    </div>
+                  </div>
 
-        <div className="absolute right-3 top-3 z-10">
-          <WishlistButton
-            productId={product.id}
-            productName={product.name}
-          />
-        </div>
-      </div>
-    </GlareCard>
-  ))}
+                  <div className="flex min-h-[8.5rem] flex-col pt-4">
+                    <p className="text-[0.62rem] font-semibold uppercase tracking-[0.17em] text-mocha">
+                      {product.category.name}
+                    </p>
+                    <Link
+                      to={`/products/${product.slug}`}
+                      className="mt-1 block min-h-[3.25rem] font-display text-lg leading-snug text-brown transition-colors hover:text-mocha focus-visible:underline sm:text-xl"
+                    >
+                      {product.name}
+                    </Link>
+                    <div className="mt-auto pt-2">
+                      <ProductSummaryPrice product={product} formatPrice={formatKes} />
+                    </div>
+                  </div>
+                </motion.article>
+              ))}
         </div>
         {loadError && (
           <div role="status" className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-sand/40 pt-4 text-sm text-mocha">
             <span>{loadError}</span>
-            <button type="button" onClick={() => { setIsLoading(true); setRetryCount((count) => count + 1) }} className="font-semibold text-brown underline decoration-sand underline-offset-4">Retry featured products</button>
+            <button type="button" onClick={() => { setIsLoading(true); setRetryCount((count) => count + 1) }} className="font-semibold text-brown underline decoration-sand underline-offset-4">Retry latest products</button>
           </div>
         )}
         {!isLoading && products.length === 0 && !loadError && (
@@ -468,52 +477,68 @@ export function HomePage() {
           </div>
 
           <StickyScrollReveal>
-            <AppleCardsCarousel label="Shop categories">
-              {categories.map((category, index) => (
-              <GlareCard
-                key={category.to}
-                className={`group relative isolate min-h-72 bg-beige sm:min-h-96 ${
-                  index % 2 === 0 ? 'rounded-tl-[3rem] rounded-br-[3rem]' : 'rounded-tr-[3rem] rounded-bl-[3rem]'
-                }`}
-              >
-                <Link to={category.to} className="absolute inset-0 isolate overflow-hidden focus-visible:outline-offset-4">
-                {category.secondaryImage ? (
-                  <div className="absolute inset-0 grid grid-cols-2">
-                    <img src={category.image} alt={category.imageAlt} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
-                    <img src={category.secondaryImage} alt={category.secondaryImageAlt ?? ''} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]" />
-                  </div>
-                ) : (
-                  <img
-                    src={category.image}
-                    alt={category.imageAlt}
-                    loading="lazy"
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    style={{ objectPosition: category.position }}
-                  />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
-                  <span className="mb-2 block text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-white/80">0{index + 1} · The edit</span>
-                  <h3 className="font-display text-2xl leading-tight sm:text-3xl">
-                    {category.title}
-                  </h3>
-                  <p className="mt-1 hidden max-w-xs text-sm leading-5 text-white/85 sm:block">
-                    {category.description}
-                  </p>
-                  <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-cream/90 px-4 py-2 text-xs font-semibold text-brown transition-colors group-hover:bg-white sm:text-sm">
-                    Shop now <span aria-hidden="true">→</span>
-                  </span>
-                </div>
-                </Link>
-              </GlareCard>
-            ))}
-            </AppleCardsCarousel>
+            <div
+              role="region"
+              aria-label="Shop categories"
+              className="grid grid-flow-col auto-cols-[min(78vw,19rem)] snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:auto-cols-[min(42vw,22rem)] lg:grid-flow-row lg:grid-cols-4 lg:auto-cols-auto lg:overflow-visible lg:pb-0"
+            >
+              {categories.slice(0, 4).map((category, index) => (
+                <motion.div
+                  key={category.to}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.45,
+                    delay: prefersReducedMotion ? 0 : index * 0.08,
+                    ease: [0.2, 0.7, 0.2, 1],
+                  }}
+                  className="min-w-0 snap-start"
+                >
+                  <GlareCard
+                    className={`group relative isolate min-h-72 bg-beige sm:min-h-96 ${
+                      index % 2 === 0
+                        ? 'rounded-tl-[3rem] rounded-br-[3rem]'
+                        : 'rounded-tr-[3rem] rounded-bl-[3rem]'
+                    }`}
+                  >
+                    <Link
+                      to={category.to}
+                      className="absolute inset-0 isolate overflow-hidden focus-visible:outline-offset-4"
+                    >
+                      <img
+                        src={category.image}
+                        alt={category.imageAlt}
+                        loading="lazy"
+                        decoding="async"
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 group-focus-visible:scale-[1.02] motion-reduce:transition-none"
+                        style={{ objectPosition: category.position }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                      <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
+                        <span className="mb-2 block text-[0.6rem] font-semibold uppercase tracking-[0.2em] text-white/80">
+                          0{index + 1} · The edit
+                        </span>
+                        <h3 className="font-display text-2xl leading-tight sm:text-3xl">
+                          {category.title}
+                        </h3>
+                        <p className="mt-1 hidden max-w-xs text-sm leading-5 text-white/85 sm:block">
+                          {category.description}
+                        </p>
+                        <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-cream/90 px-4 py-2 text-xs font-semibold text-brown transition-colors group-hover:bg-white sm:text-sm">
+                          Shop now <span aria-hidden="true">→</span>
+                        </span>
+                      </div>
+                    </Link>
+                  </GlareCard>
+                </motion.div>
+              ))}
+            </div>
           </StickyScrollReveal>
         </PageContainer>
       </section>
 
-      <StickyScrollReveal><FeaturedProductsSection /></StickyScrollReveal>
+      <StickyScrollReveal><LatestProductsSection /></StickyScrollReveal>
 
       <section
         className="overflow-hidden bg-[#e9ddcc] py-10 sm:py-14"
@@ -575,28 +600,70 @@ export function HomePage() {
         </PageContainer>
       </section>
 
-      <section className="py-12 sm:py-16" aria-label="Shopping values">
+      <section className="py-6" aria-labelledby="sbs-experience-heading">
         <PageContainer>
-          <div className="grid gap-6 border-y border-sand/60 py-7 sm:grid-cols-3 sm:gap-8 sm:py-9">
-            <div>
-              <p className="font-display text-xl text-brown">Nairobi first</p>
-              <p className="mt-1 text-sm leading-6 text-mocha">
-                A local shopping experience, designed around Nairobi.
+          <div className="border-y border-sand/60 py-4 sm:py-5">
+            <header className="mb-3 flex flex-col gap-1.5 sm:mb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+              <div>
+                <p className="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-mocha">
+                  The SBS experience
+                </p>
+                <h2
+                  id="sbs-experience-heading"
+                  className="mt-1 font-display text-2xl leading-tight tracking-tight text-brown sm:text-3xl"
+                >
+                  Style, thoughtfully selected.
+                </h2>
+              </div>
+              <p className="max-w-md text-xs leading-5 text-mocha sm:text-sm">
+                A little more intention behind every pair, every detail and every choice.
               </p>
-            </div>
-            <div>
-              <p className="font-display text-xl text-brown">A considered edit</p>
-              <p className="mt-1 text-sm leading-6 text-mocha">
-                Footwear and handbags, with complementary styles in mind.
-              </p>
-            </div>
-            <div>
-              <p className="font-display text-xl text-brown">Made to browse</p>
-              <p className="mt-1 text-sm leading-6 text-mocha">
-                Clear categories for women's and men's shoes, sporty footwear,
-                and handbags.
-              </p>
-            </div>
+            </header>
+
+            <ol className="grid gap-2.5 sm:grid-cols-3 sm:gap-4">
+              {[
+                {
+                  title: 'Rooted in Nairobi',
+                  description:
+                    'A boutique shopping experience created with Nairobi customers in mind, bringing considered style closer to home.',
+                },
+                {
+                  title: 'A considered collection',
+                  description:
+                    'From standout footwear to beautiful handbags, discover pieces selected to complement your personal style.',
+                },
+                {
+                  title: 'Your style, your way',
+                  description:
+                    "Explore women's shoes, men's shoes, sporty footwear and handbags through an effortless shopping experience.",
+                },
+              ].map((item, index) => (
+                <motion.li
+                  key={item.title}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0 : 0.35,
+                    delay: prefersReducedMotion ? 0 : index * 0.06,
+                    ease: [0.2, 0.7, 0.2, 1],
+                  }}
+                  className="group flex gap-3 border-t border-sand/60 pt-2.5 transition-colors hover:border-champagne sm:min-h-24 sm:flex-col sm:gap-1 sm:border-l sm:border-t-0 sm:pt-0 sm:pl-4 motion-reduce:transition-none"
+                >
+                  <span className="shrink-0 font-display text-3xl leading-none text-champagne/80 transition-colors group-hover:text-champagne sm:text-4xl motion-reduce:transition-none">
+                    0{index + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-display text-lg leading-tight text-brown sm:text-xl">
+                      {item.title}
+                    </h3>
+                    <p className="mt-0.5 max-w-sm text-xs leading-5 text-mocha sm:text-[0.8rem]">
+                      {item.description}
+                    </p>
+                  </div>
+                </motion.li>
+              ))}
+            </ol>
           </div>
         </PageContainer>
       </section>

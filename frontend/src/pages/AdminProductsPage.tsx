@@ -1,13 +1,15 @@
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { PageContainer } from '../components/common/PageContainer'
 import {
   createAdminProduct,
+  createAdminProductWithVariants,
   createAdminProductVariant,
   getAdminProducts,
   getLowStockThreshold,
   updateAdminProduct,
   updateAdminProductVariant,
+  updateAdminProductVariantsInBulk,
   updateLowStockThreshold,
 } from '../services/admin'
 import type {
@@ -15,12 +17,14 @@ import type {
   AdminProductFields,
   AdminProductStatus,
   AdminProductVariant,
+  AdminBulkProductVariantFields,
 } from '../services/admin'
 import { getCategories } from '../services/catalogue'
 import type { CategoryResponse } from '../services/catalogue'
 import { getAdminProductCollections } from '../services/admin-product-display'
 import { AdminPageHeader } from '../components/admin/AdminPageHeader'
 import { AdminProductImagesPage } from './AdminProductImagesPage'
+import { AdminProductVariantMatrix, type BulkVariantDraft } from '../components/admin/AdminProductVariantMatrix'
 import {
   canStartProductCreation,
   initialProductCategory,
@@ -183,6 +187,7 @@ export function AdminProductsPage({ mode = 'list' }: { mode?: ProductManagementM
     useState<ProductFormState>(emptyProductForm)
   const [variantForm, setVariantForm] =
     useState<VariantFormState>(emptyVariantForm)
+  const [createVariantDrafts, setCreateVariantDrafts] = useState<BulkVariantDraft[]>([])
   const [editingVariantId, setEditingVariantId] = useState<string | null>(null)
   const [isVariantEditorOpen, setIsVariantEditorOpen] = useState(false)
   const [isProductsLoading, setIsProductsLoading] = useState(true)
@@ -255,6 +260,10 @@ export function AdminProductsPage({ mode = 'list' }: { mode?: ProductManagementM
   const selectedVariants = selectedProduct
     ? getAdminProductCollections(selectedProduct).variants
     : []
+
+  const handleCreateMatrixDraft = useCallback((variants: BulkVariantDraft[]) => {
+    setCreateVariantDrafts(variants)
+  }, [])
 
   const visibleProducts = useMemo(() => products.filter((product) => {
     const query = (searchParams.get('search') ?? search).trim().toLowerCase()
@@ -347,7 +356,9 @@ export function AdminProductsPage({ mode = 'list' }: { mode?: ProductManagementM
 
     try {
       const saved = isCreating
-        ? await createAdminProduct(fields)
+        ? createVariantDrafts.length > 0
+          ? await createAdminProductWithVariants(fields, createVariantDrafts as AdminBulkProductVariantFields[])
+          : await createAdminProduct(fields)
         : selectedProduct
           ? await updateAdminProduct(
               selectedProduct.id,
@@ -411,6 +422,25 @@ export function AdminProductsPage({ mode = 'list' }: { mode?: ProductManagementM
       setIsVariantEditorOpen(false)
       setEditingVariantId(null)
       setNotice('Product option saved.')
+    } catch (saveError: unknown) {
+      setError(getErrorMessage(saveError))
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleBulkVariantSave = async (variants: BulkVariantDraft[]) => {
+    if (!selectedProduct) return
+    setIsSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      const saved = await updateAdminProductVariantsInBulk(
+        selectedProduct.id,
+        variants as AdminBulkProductVariantFields[],
+      )
+      setProducts((current) => replaceProduct(current, saved))
+      setNotice('All product variants and stock quantities were saved together.')
     } catch (saveError: unknown) {
       setError(getErrorMessage(saveError))
     } finally {
@@ -730,6 +760,24 @@ export function AdminProductsPage({ mode = 'list' }: { mode?: ProductManagementM
                     </>}
                   </div>
                 </form>
+
+                {isCreating && (
+                  <AdminProductVariantMatrix
+                    product={null}
+                    categorySlug={productForm.categorySlug}
+                    onDraftChange={handleCreateMatrixDraft}
+                  />
+                )}
+
+                {selectedProduct && (
+                  <AdminProductVariantMatrix
+                    key={`${selectedProduct.id}-${selectedProduct.variants.map((variant) => `${variant.id}:${variant.sku}:${variant.priceKes}:${variant.unitCostKes}:${variant.stockOnHand}:${variant.active}:${variant.preorderEnabled}`).join('|')}`}
+                    product={selectedProduct}
+                    categorySlug={selectedProduct.category.slug}
+                    onSave={handleBulkVariantSave}
+                    isSaving={isSaving}
+                  />
+                )}
 
                 {selectedProduct && (
                   <section

@@ -34,6 +34,7 @@ import { NotFoundPage } from '../pages/NotFoundPage'
 import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
 import { ProductDetailPage } from '../pages/ProductDetailPage'
 import { ContactPage } from '../pages/ContactPage'
+import { PoliciesPage } from '../pages/PoliciesPage'
 
 function StorefrontPlaceholder({
   title,
@@ -171,7 +172,7 @@ export function AppRouter() {
           <Route path="delivery" element={<StorefrontPlaceholder title="Delivery" description="Nairobi delivery information." />} />
           <Route path="returns" element={<StorefrontPlaceholder title="Returns & Exchanges" description="Returns and exchange policy information." />} />
           <Route path="contact" element={<ContactPage />} />
-          <Route path="policies" element={<StorefrontPlaceholder title="Policies" description="Important store policies." />} />
+          <Route path="policies" element={<PoliciesPage />} />
           <Route path="login" element={<AuthPage mode="login" />} />
           <Route path="register" element={<AuthPage mode="register" />} />
           <Route path="verify-email" element={<VerifyEmailPage />} />

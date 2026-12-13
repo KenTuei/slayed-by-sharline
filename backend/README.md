@@ -37,6 +37,12 @@ Run tests and start the API:
 
 Flyway applies versioned migrations on startup. Hibernate validates the database schema against the mapped entities; it does not create or update tables.
 
+## Google customer sign-in
+
+Set the same Google OAuth **Web application client ID** in backend `GOOGLE_OAUTH_CLIENT_ID` and frontend `VITE_GOOGLE_OAUTH_CLIENT_ID`. In Google Cloud Console, configure an OAuth consent screen and create a Web application OAuth client. Add the local storefront origin (`http://localhost:5173`) and each production storefront origin to **Authorized JavaScript origins**. Add any deployed sign-in callback origins there as well. Never add a client secret to the frontend or repository; this GIS credential flow only needs the client ID in the browser, while the backend validates the signed ID token against Google's published keys and configured audience.
+
+Google users without an SBS phone number are sent to `/account/complete-profile`. Customers can explicitly link Google from their account profile after signing in with their existing SBS credentials; automatic linking by matching email is rejected.
+
 ## Personal Orders request API
 
 `POST /api/personal-orders` accepts a JSON enquiry and stores it in `personal_order_requests`.

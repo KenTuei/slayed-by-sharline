@@ -2,6 +2,9 @@ package com.slayedbysharline.backend.admin.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.math.BigDecimal;
@@ -16,6 +19,9 @@ import com.slayedbysharline.backend.admin.api.AdminProductResponse;
 import com.slayedbysharline.backend.admin.api.AdminProductUpdateRequest;
 import com.slayedbysharline.backend.admin.api.AdminProductVariantRequest;
 import com.slayedbysharline.backend.admin.api.AdminProductVariantResponse;
+import com.slayedbysharline.backend.admin.api.AdminBulkProductCreateRequest;
+import com.slayedbysharline.backend.admin.api.AdminProductVariantBulkItemRequest;
+import com.slayedbysharline.backend.admin.api.AdminProductVariantBulkUpdateRequest;
 import com.slayedbysharline.backend.catalogue.api.ProductDetailResponse;
 import com.slayedbysharline.backend.catalogue.api.ProductImageResponse;
 import com.slayedbysharline.backend.catalogue.api.ProductSummaryResponse;
@@ -40,6 +46,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AdminProductService {
+	private static final Set<String> EU_SHOE_SIZE_LABELS = Set.of(
+		"36", "37", "38", "39", "40", "41", "42", "43", "44", "45");
 
 	private final ProductCategoryRepository categoryRepository;
 	private final ProductRepository productRepository;
@@ -112,6 +120,155 @@ public class AdminProductService {
 	}
 
 	@Transactional
+	public AdminProductResponse createProductWithVariants(
+			AdminBulkProductCreateRequest request,
+			UUID actorId) {
+		AdminProductResponse created = createProduct(request.product());
+		Product product = getProduct(created.id());
+		return saveBulkVariants(product, request.variants().stream()
+			.map(variant -> new AdminProductVariantBulkItemRequest(null, variant))
+			.toList(), actorId);
+	}
+
+	@Transactional
+	public AdminProductResponse updateVariantsInBulk(
+			UUID productId,
+			AdminProductVariantBulkUpdateRequest request,
+			UUID actorId) {
+		return saveBulkVariants(getProduct(productId), request.variants(), actorId);
+	}
+
+	private AdminProductResponse saveBulkVariants(
+			Product product,
+			List<AdminProductVariantBulkItemRequest> items,
+			UUID actorId) {
+		UUID productId = product.getId();
+		List<ProductVariant> current = variantRepository.findAllByProductIdForUpdate(productId);
+		Map<UUID, ProductVariant> currentById = current.stream().collect(Collectors.toMap(
+			ProductVariant::getId, variant -> variant));
+
+		Set<UUID> seenIds = new HashSet<>();
+		Set<String> seenCombinations = new HashSet<>();
+		Set<String> seenSkus = new HashSet<>();
+		for (AdminProductVariantBulkItemRequest item : items) {
+			AdminProductVariantRequest request = item.variant();
+			String sizeLabel = trimToNull(request.sizeLabel());
+			String colorName = trimToNull(request.colorName());
+			String combination = combinationKey(sizeLabel, colorName);
+			if (!seenCombinations.add(combination)) {
+				throw conflict("Each size and colour combination can only appear once.");
+			}
+
+			ProductVariant variant = null;
+			if (item.id() != null) {
+				if (!seenIds.add(item.id())) {
+					throw conflict("A product option was included more than once.");
+				}
+				variant = currentById.get(item.id());
+				if (variant == null) {
+					throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+						"A product option could not be found for this product.");
+				}
+			}
+			if (isFootwear(product.getCategory().getSlug())
+					&& !EU_SHOE_SIZE_LABELS.contains(sizeLabel)
+					&& (variant == null || !Objects.equals(sizeLabel, variant.getSizeLabel()))) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"Choose an EU shoe size from 36 to 45 for each new footwear option.");
+			}
+
+			String sku = request.sku() == null ? "" : request.sku().trim();
+			if (sku.isEmpty()) {
+				sku = variant == null
+					? generateVariantSku(product, sizeLabel, colorName, seenSkus)
+					: variant.getSku();
+			}
+			if (!seenSkus.add(sku)) {
+				throw conflict("Each product option must have a unique SKU.");
+			}
+			if (variant == null ? variantRepository.existsBySku(sku)
+					: variantRepository.existsBySkuAndIdNot(sku, variant.getId())) {
+				throw conflict("A product option already uses this SKU.");
+			}
+
+			if (variant == null) {
+				variant = new ProductVariant(product, sku, sizeLabel, colorName,
+					request.priceKes(), request.stockOnHand(), request.preorderEnabled());
+				variant.updateUnitCostKes(request.unitCostKes());
+				variant.updateDetails(sku, sizeLabel, colorName, request.priceKes(),
+					request.stockOnHand(), request.preorderEnabled(), request.active());
+				variantRepository.saveAndFlush(variant);
+				if (request.stockOnHand() > 0) {
+					saveStockAdjustment(variant, 0, request.stockOnHand(),
+						request.stockAdjustmentReason(), actorId);
+				}
+				continue;
+			}
+
+			int previousStock = variant.getStockOnHand();
+			if (previousStock != request.stockOnHand()) {
+				if (request.stockAdjustmentReason() == null || request.stockAdjustmentReason().isBlank()) {
+					throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"Enter a reason for every stock quantity change.");
+				}
+				variant.adjustStockTo(request.stockOnHand());
+				saveStockAdjustment(variant, previousStock, request.stockOnHand(),
+					request.stockAdjustmentReason(), actorId);
+			}
+			variant.updateDetails(sku, sizeLabel, colorName, request.priceKes(),
+				variant.getStockOnHand(), request.preorderEnabled(), request.active());
+			variant.updateUnitCostKes(request.unitCostKes());
+		}
+
+		for (ProductVariant variant : current) {
+			if (!seenIds.contains(variant.getId()) && variant.isActive()) {
+				variant.updateDetails(variant.getSku(), variant.getSizeLabel(), variant.getColorName(),
+					variant.getPriceKes(), variant.getStockOnHand(), variant.isPreorderEnabled(), false);
+			}
+		}
+
+		if (product.getStatus() == ProductStatus.ACTIVE
+				&& variantRepository.findAllByProduct_IdOrderBySkuAsc(productId).stream()
+					.filter(ProductVariant::isActive).count() == 0) {
+			throw conflict("An active product must have at least one active option.");
+		}
+		variantRepository.flush();
+		return loadResponse(product, productId);
+	}
+
+	private static String combinationKey(String sizeLabel, String colorName) {
+		return (sizeLabel == null ? "" : sizeLabel.trim().toLowerCase()) + "|"
+			+ (colorName == null ? "" : colorName.trim().toLowerCase());
+	}
+
+	private String generateVariantSku(Product product, String sizeLabel, String colorName,
+			Set<String> reservedSkus) {
+		String base = "SBS-" + skuToken(product.getSlug()) + "-"
+			+ skuToken(colorName == null ? "STD" : colorName) + "-"
+			+ skuToken(sizeLabel == null ? "ONE" : sizeLabel);
+		if (base.length() > 90) base = base.substring(0, 90);
+		String candidate = base;
+		int suffix = 2;
+		while (variantRepository.existsBySku(candidate) || reservedSkus.contains(candidate)) {
+			String ending = "-" + suffix++;
+			candidate = base.substring(0, Math.min(base.length(), 100 - ending.length())) + ending;
+		}
+		return candidate;
+	}
+
+	private static String skuToken(String value) {
+		String token = value.toUpperCase().replaceAll("[^A-Z0-9]+", "-")
+			.replaceAll("^-|-$", "");
+		return token.isBlank() ? "OPTION" : token;
+	}
+
+	private static boolean isFootwear(String categorySlug) {
+		return "womens-shoes".equals(categorySlug)
+			|| "mens-shoes".equals(categorySlug)
+			|| "sporty-footwear".equals(categorySlug);
+	}
+
+	@Transactional
 	public AdminProductResponse updateProduct(
 			UUID productId,
 			AdminProductUpdateRequest request) {
@@ -147,7 +304,14 @@ public class AdminProductService {
 			AdminProductVariantRequest request,
 			UUID actorId) {
 		Product product = getProduct(productId);
-		String sku = request.sku().trim();
+		if (isFootwear(product.getCategory().getSlug())
+				&& !EU_SHOE_SIZE_LABELS.contains(trimToNull(request.sizeLabel()))) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+				"Choose an EU shoe size from 36 to 45 for each footwear option.");
+		}
+		String sku = request.sku() == null ? "" : request.sku().trim();
+		if (sku.isEmpty()) sku = generateVariantSku(product,
+			trimToNull(request.sizeLabel()), trimToNull(request.colorName()), Set.of());
 		if (variantRepository.existsBySku(sku)) {
 			throw conflict("A product option already uses this SKU.");
 		}
@@ -191,7 +355,15 @@ public class AdminProductService {
 			.orElseThrow(() -> new ResponseStatusException(
 				HttpStatus.NOT_FOUND,
 				"Product option not found"));
-		String sku = request.sku().trim();
+		String requestedSize = trimToNull(request.sizeLabel());
+		if (isFootwear(product.getCategory().getSlug())
+				&& !EU_SHOE_SIZE_LABELS.contains(requestedSize)
+				&& !Objects.equals(requestedSize, variant.getSizeLabel())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+				"Choose an EU shoe size from 36 to 45 for each new footwear option.");
+		}
+		String sku = request.sku() == null || request.sku().isBlank()
+			? variant.getSku() : request.sku().trim();
 		if (variantRepository.existsBySkuAndIdNot(sku, variantId)) {
 			throw conflict("A product option already uses this SKU.");
 		}

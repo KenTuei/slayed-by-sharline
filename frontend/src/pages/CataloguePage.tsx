@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import { ProductSummaryPrice } from '../components/storefront/ProductSummaryPrice'
@@ -35,6 +35,14 @@ function formatKes(amount: number) {
     currency: 'KES',
     maximumFractionDigits: 2,
   }).format(amount)
+}
+
+type RemovableFilterKey = 'search' | 'variantSize' | 'color' | 'availability' | 'minPrice' | 'maxPrice'
+
+const availabilityLabels: Record<string, string> = {
+  'ready-stock': 'Ready stock',
+  preorder: 'Pre-order available',
+  unavailable: 'Currently unavailable',
 }
 
 function ProductCard({ product }: { product: ProductSummaryResponse }) {
@@ -109,6 +117,7 @@ function CatalogueListing({
   onPageChange,
   pageQuery,
   onFiltersSubmit,
+  onFilterRemove,
 }: {
   categorySlug: string | undefined
   mode: 'shop' | 'search' | 'new-arrivals'
@@ -117,9 +126,16 @@ function CatalogueListing({
   onPageChange: (page: number) => void
   pageQuery: string
   onFiltersSubmit: (event: FormEvent<HTMLFormElement>) => void
+  onFilterRemove: (key: RemovableFilterKey) => void
 }) {
   const [state, setState] = useState<CatalogueState>({ status: 'loading' })
   const [promotionRefreshCount, setPromotionRefreshCount] = useState(0)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    window.matchMedia('(max-width: 767px)').matches,
+  )
+  const filterPanelRef = useRef<HTMLDivElement>(null)
+  const filterTriggerRef = useRef<HTMLButtonElement>(null)
   usePromotionRevalidation(
     state.status === 'success'
       ? state.products.content.map((product) => product.promotionRevalidateAfterMs)
@@ -127,6 +143,55 @@ function CatalogueListing({
     () => setPromotionRefreshCount((count) => count + 1),
     state.status === 'success',
   )
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(max-width: 767px)')
+    const updateViewport = () => setIsMobileViewport(mediaQuery.matches)
+    mediaQuery.addEventListener('change', updateViewport)
+    return () => mediaQuery.removeEventListener('change', updateViewport)
+  }, [])
+
+  useEffect(() => {
+    if (!filtersOpen || !isMobileViewport) return
+    const frame = window.requestAnimationFrame(() => filterPanelRef.current?.querySelector<HTMLButtonElement>('[data-filter-close]')?.focus())
+    return () => window.cancelAnimationFrame(frame)
+  }, [filtersOpen, isMobileViewport])
+
+  const closeFilters = () => {
+    setFiltersOpen(false)
+    if (isMobileViewport) window.requestAnimationFrame(() => filterTriggerRef.current?.focus())
+  }
+
+  const handleFilterPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeFilters()
+      return
+    }
+    if (event.key !== 'Tab' || !isMobileViewport || !filterPanelRef.current) return
+
+    const focusable = Array.from(filterPanelRef.current.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]',
+    ))
+    if (focusable.length === 0) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  const activeFilters: Array<{ key: RemovableFilterKey; label: string }> = []
+  if (filters.search) activeFilters.push({ key: 'search', label: `Search: ${filters.search}` })
+  if (filters.size) activeFilters.push({ key: 'variantSize', label: `Size: ${filters.size}` })
+  if (filters.color) activeFilters.push({ key: 'color', label: `Colour: ${filters.color}` })
+  if (filters.availability) activeFilters.push({ key: 'availability', label: availabilityLabels[filters.availability] ?? filters.availability })
+  if (filters.minPrice) activeFilters.push({ key: 'minPrice', label: `From ${formatKes(Number(filters.minPrice))}` })
+  if (filters.maxPrice) activeFilters.push({ key: 'maxPrice', label: `Up to ${formatKes(Number(filters.maxPrice))}` })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -194,20 +259,25 @@ function CatalogueListing({
         ? `/shop/${categorySlug}`
         : '/shop'
 
+  const submitCatalogueFilters = (event: FormEvent<HTMLFormElement>) => {
+    onFiltersSubmit(event)
+    closeFilters()
+  }
+
   return (
-    <section className="py-12 sm:py-16" aria-labelledby="catalogue-heading">
+    <section className="py-7 sm:py-9" aria-labelledby="catalogue-heading">
       <PageContainer>
-        <header className="mb-8 max-w-2xl sm:mb-10">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-mocha">
+        <header className="mb-5 max-w-3xl sm:mb-6">
+          <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.23em] text-mocha">
             The Slayed By Sharline edit
           </p>
           <h1
             id="catalogue-heading"
-            className="font-display text-4xl leading-tight tracking-tight text-brown sm:text-5xl"
+            className="font-display text-3xl leading-tight tracking-tight text-brown sm:text-4xl"
           >
             {heading}
           </h1>
-          <p className="mt-4 text-base leading-7 text-brown/80">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-brown/80 sm:text-base">
             {state.status === 'success' && state.category
               ? `Explore our ${state.category.name.toLowerCase()} collection, chosen for your everyday style.`
               : 'Considered footwear and handbags, chosen for your everyday style.'}
@@ -217,15 +287,15 @@ function CatalogueListing({
         {state.status === 'success' && mode === 'shop' && (
           <nav
             aria-label="Product categories"
-            className="mb-8 flex flex-wrap gap-2 border-b border-sand/50 pb-6"
+            className="mb-4 flex flex-nowrap gap-1 overflow-x-auto border-b border-sand/50 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <Link
               to="/shop"
               aria-current={categorySlug ? undefined : 'page'}
-              className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+              className={`min-h-9 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors motion-reduce:transition-none sm:px-4 sm:text-sm ${
                 categorySlug
-                  ? 'border-sand/70 text-mocha hover:border-brown hover:text-brown'
-                  : 'border-brown bg-brown text-cream'
+                  ? 'border-transparent text-mocha hover:border-sand hover:text-brown'
+                  : 'border-brown text-brown'
               }`}
             >
               All
@@ -235,10 +305,10 @@ function CatalogueListing({
                 key={category.id}
                 to={`/shop/${category.slug}`}
                 aria-current={category.slug === categorySlug ? 'page' : undefined}
-                className={`rounded-full border px-4 py-2 text-sm transition-colors ${
+                className={`min-h-9 shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors motion-reduce:transition-none sm:px-4 sm:text-sm ${
                   category.slug === categorySlug
-                    ? 'border-brown bg-brown text-cream'
-                    : 'border-sand/70 text-mocha hover:border-brown hover:text-brown'
+                    ? 'border-brown text-brown'
+                    : 'border-transparent text-mocha hover:border-sand hover:text-brown'
                 }`}
               >
                 {category.name}
@@ -250,101 +320,121 @@ function CatalogueListing({
         {mode !== 'new-arrivals' && (
           <form
             key={pageQuery}
-            onSubmit={onFiltersSubmit}
-            className="mb-9 grid gap-3 border-b border-sand/50 pb-8 sm:grid-cols-2 lg:grid-cols-4"
+            onSubmit={submitCatalogueFilters}
+            className="mb-6"
           >
-            <label className="text-xs font-medium text-mocha">
-              Search
-              <input
-                type="search"
-                name="search"
-                defaultValue={filters.search}
-                placeholder="Search shoes and handbags"
-                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60"
-              />
-            </label>
-            <label className="text-xs font-medium text-mocha">
-              Size
-              <input
-                type="text"
-                name="variantSize"
-                defaultValue={filters.size}
-                placeholder="Enter size"
-                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60"
-              />
-            </label>
-            <label className="text-xs font-medium text-mocha">
-              Colour
-              <input
-                type="text"
-                name="color"
-                defaultValue={filters.color}
-                placeholder="Enter colour"
-                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60"
-              />
-            </label>
-            <label className="text-xs font-medium text-mocha">
-              Availability
-              <select
-                name="availability"
-                defaultValue={filters.availability ?? ''}
-                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
-              >
-                <option value="">All availability</option>
-                <option value="ready-stock">Ready stock</option>
-                <option value="preorder">Pre-order available</option>
-                <option value="unavailable">Currently unavailable</option>
-              </select>
-            </label>
-            <label className="text-xs font-medium text-mocha">
-              Minimum price (KES)
-              <input
-                type="number"
-                name="minPrice"
-                min="0"
-                step="1"
-                defaultValue={filters.minPrice}
-                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
-              />
-            </label>
-            <label className="text-xs font-medium text-mocha">
-              Maximum price (KES)
-              <input
-                type="number"
-                name="maxPrice"
-                min="0"
-                step="1"
-                defaultValue={filters.maxPrice}
-                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
-              />
-            </label>
-            <label className="text-xs font-medium text-mocha">
-              Sort by
-              <select
-                name="sort"
-                defaultValue={filters.sort ?? 'newest'}
-                className="mt-1.5 min-h-11 w-full border border-sand/70 bg-cream px-3 text-sm text-brown"
-              >
-                <option value="newest">Newest</option>
-                <option value="price-asc">Price: low to high</option>
-                <option value="price-desc">Price: high to low</option>
-                <option value="name-asc">Name: A to Z</option>
-              </select>
-            </label>
-            <div className="flex items-end gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 gap-2">
+                <label className="sr-only" htmlFor="catalogue-search">Search the collection</label>
+                <input
+                  id="catalogue-search"
+                  type="search"
+                  name="search"
+                  defaultValue={filters.search}
+                  placeholder="Search shoes and handbags"
+                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-sand/60 bg-white px-3.5 text-sm text-brown placeholder:text-mocha/60 focus:border-mocha focus:outline-none focus:ring-2 focus:ring-champagne/40"
+                />
+                <button type="submit" aria-label="Search products" className="grid min-h-11 w-11 shrink-0 place-items-center rounded-lg bg-brown text-cream transition-colors hover:bg-mocha focus-visible:outline-champagne motion-reduce:transition-none">
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><circle cx="8.75" cy="8.75" r="5.75" stroke="currentColor" strokeWidth="1.5"/><path d="m13 13 4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                <button
+                  ref={filterTriggerRef}
+                  type="button"
+                  aria-expanded={filtersOpen}
+                  aria-controls="catalogue-filter-panel"
+                  onClick={() => filtersOpen ? closeFilters() : setFiltersOpen(true)}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-sand/70 bg-cream px-3.5 text-sm font-semibold text-brown transition-colors hover:bg-beige/60 focus-visible:outline-mocha motion-reduce:transition-none"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><path d="M3 5h14M5.5 10h9M8 15h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="6" cy="5" r="1.5" fill="var(--color-cream)" stroke="currentColor" strokeWidth="1.2"/><circle cx="12" cy="10" r="1.5" fill="var(--color-cream)" stroke="currentColor" strokeWidth="1.2"/><circle cx="9" cy="15" r="1.5" fill="var(--color-cream)" stroke="currentColor" strokeWidth="1.2"/></svg>
+                  Filters
+                  {activeFilters.length > 0 && <span className="grid size-5 place-items-center rounded-full bg-brown text-[0.65rem] font-semibold text-cream">{activeFilters.length}</span>}
+                </button>
+                <label className="sr-only" htmlFor="catalogue-sort">Sort products</label>
+                <select
+                  id="catalogue-sort"
+                  name="sort"
+                  defaultValue={filters.sort ?? 'newest'}
+                  onChange={(event) => event.currentTarget.form?.requestSubmit()}
+                  className="min-h-11 min-w-36 rounded-lg border border-sand/60 bg-white px-3 text-sm text-brown focus:border-mocha focus:outline-none focus:ring-2 focus:ring-champagne/40"
+                >
+                  <option value="newest">Newest</option>
+                  <option value="price-asc">Price: low to high</option>
+                  <option value="price-desc">Price: high to low</option>
+                  <option value="name-asc">Name: A to Z</option>
+                </select>
+                {state.status === 'success' && <p className="w-full text-right text-xs text-mocha sm:w-auto sm:pl-1">{state.products.totalElements} product{state.products.totalElements === 1 ? '' : 's'}</p>}
+              </div>
+            </div>
+
+            {activeFilters.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Active filters">
+                {activeFilters.map((filter) => (
+                  <span key={filter.key} className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sand/60 bg-white/80 py-1 pl-3 pr-1 text-xs text-mocha">
+                    <span className="max-w-[15rem] truncate">{filter.label}</span>
+                    <button type="button" aria-label={`Remove ${filter.label} filter`} onClick={() => onFilterRemove(filter.key)} className="grid size-7 shrink-0 place-items-center rounded-full text-brown transition-colors hover:bg-beige/70 focus-visible:outline-mocha motion-reduce:transition-none">×</button>
+                  </span>
+                ))}
+                <Link to={listPath} className="ml-1 min-h-8 content-center text-xs font-semibold text-brown underline decoration-sand underline-offset-4 hover:text-mocha" onClick={closeFilters}>Clear filters</Link>
+              </div>
+            )}
+
+            {filtersOpen && isMobileViewport && (
+              <button type="button" aria-label="Close filters" onClick={closeFilters} className="fixed inset-0 z-40 bg-espresso/30 md:hidden" />
+            )}
+            <div
+              id="catalogue-filter-panel"
+              ref={filterPanelRef}
+              hidden={!filtersOpen}
+              role={isMobileViewport ? 'dialog' : 'region'}
+              aria-label="Catalogue filters"
+              aria-modal={filtersOpen && isMobileViewport ? true : undefined}
+              aria-hidden={!filtersOpen}
+              onKeyDown={handleFilterPanelKeyDown}
+              className={filtersOpen
+                ? 'fixed inset-x-0 bottom-0 z-50 max-h-[88dvh] overflow-y-auto rounded-t-3xl border border-sand/60 bg-cream p-5 shadow-[0_-12px_40px_rgba(56,39,31,0.16)] md:relative md:inset-auto md:z-auto md:mt-3 md:max-h-none md:overflow-visible md:rounded-xl md:bg-white/80 md:p-5 md:shadow-none'
+                : ''}
+            >
+              <div className="mb-4 flex items-center justify-between border-b border-sand/50 pb-3 md:hidden">
+                <h2 className="font-display text-2xl text-brown">Filters</h2>
+                <button data-filter-close type="button" onClick={closeFilters} aria-label="Close filter panel" className="grid size-10 place-items-center rounded-full border border-sand/70 text-xl text-brown focus-visible:outline-mocha">×</button>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 text-xs font-semibold text-mocha">Size</legend>
+                  <input type="text" name="variantSize" defaultValue={filters.size} placeholder="Enter size" className="min-h-10 w-full rounded-md border border-sand/60 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60 focus:border-mocha focus:outline-none focus:ring-2 focus:ring-champagne/40" />
+                </fieldset>
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 text-xs font-semibold text-mocha">Colour</legend>
+                  <input type="text" name="color" defaultValue={filters.color} placeholder="Enter colour" className="min-h-10 w-full rounded-md border border-sand/60 bg-cream px-3 text-sm text-brown placeholder:text-mocha/60 focus:border-mocha focus:outline-none focus:ring-2 focus:ring-champagne/40" />
+                </fieldset>
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 text-xs font-semibold text-mocha">Availability</legend>
+                  <select name="availability" defaultValue={filters.availability ?? ''} className="min-h-10 w-full rounded-md border border-sand/60 bg-cream px-3 text-sm text-brown focus:border-mocha focus:outline-none focus:ring-2 focus:ring-champagne/40">
+                    <option value="">All availability</option>
+                    <option value="ready-stock">Ready stock</option>
+                    <option value="preorder">Pre-order available</option>
+                    <option value="unavailable">Currently unavailable</option>
+                  </select>
+                </fieldset>
+                <fieldset className="min-w-0">
+                  <legend className="mb-1.5 text-xs font-semibold text-mocha">Price range (KES)</legend>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="sr-only" htmlFor="catalogue-min-price">Minimum price (KES)</label>
+                    <input id="catalogue-min-price" type="number" name="minPrice" min="0" step="1" defaultValue={filters.minPrice} placeholder="Minimum" className="min-h-10 min-w-0 rounded-md border border-sand/60 bg-cream px-2.5 text-sm text-brown placeholder:text-mocha/60 focus:border-mocha focus:outline-none focus:ring-2 focus:ring-champagne/40" />
+                    <label className="sr-only" htmlFor="catalogue-max-price">Maximum price (KES)</label>
+                    <input id="catalogue-max-price" type="number" name="maxPrice" min="0" step="1" defaultValue={filters.maxPrice} placeholder="Maximum" className="min-h-10 min-w-0 rounded-md border border-sand/60 bg-cream px-2.5 text-sm text-brown placeholder:text-mocha/60 focus:border-mocha focus:outline-none focus:ring-2 focus:ring-champagne/40" />
+                  </div>
+                </fieldset>
+              </div>
               <input type="hidden" name="page" value="0" />
-              <button
-                type="submit"
-                className="min-h-11 rounded-full bg-brown px-5 text-sm font-semibold text-cream transition-colors hover:bg-mocha"
-              >
-                Apply filters
-              </button>
-              <Link
-                to={listPath}
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-brown underline decoration-sand underline-offset-4 hover:text-mocha"
-              >
-                Clear
-              </Link>
+              <div className="sticky bottom-0 mt-5 flex items-center justify-between gap-4 border-t border-sand/50 bg-cream/95 pt-4 backdrop-blur-sm md:static md:bg-transparent md:pt-4 md:backdrop-blur-none">
+                <Link to={listPath} onClick={closeFilters} className="inline-flex min-h-10 items-center text-sm font-semibold text-brown underline decoration-sand underline-offset-4 hover:text-mocha">Clear filters</Link>
+                <button type="submit" className="min-h-10 rounded-full bg-brown px-5 text-sm font-semibold text-cream transition-colors hover:bg-mocha focus-visible:outline-champagne motion-reduce:transition-none">Apply filters</button>
+              </div>
             </div>
           </form>
         )}
@@ -415,10 +505,6 @@ function CatalogueListing({
 
         {state.status === 'success' && state.products.content.length > 0 && (
           <>
-            <p className="mb-5 text-sm text-mocha">
-              {state.products.totalElements} product
-              {state.products.totalElements === 1 ? '' : 's'}
-            </p>
             <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
               {state.products.content.map((product) => (
                 <ProductCard key={product.id} product={product} />
@@ -504,6 +590,12 @@ export function CataloguePage({
       onRetry={() => setRetryCount((count) => count + 1)}
       pageQuery={pageQuery}
       onFiltersSubmit={onFiltersSubmit}
+      onFilterRemove={(key) => {
+        const nextSearchParams = new URLSearchParams(searchParams)
+        nextSearchParams.delete(key)
+        nextSearchParams.set('page', '0')
+        setSearchParams(nextSearchParams)
+      }}
       onPageChange={(page) => {
         const nextSearchParams = new URLSearchParams(searchParams)
         nextSearchParams.set('page', String(page))

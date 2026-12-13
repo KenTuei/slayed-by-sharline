@@ -87,10 +87,13 @@ public class CustomerCartService {
 			.filter(item -> item.getVariant().getId().equals(request.variantId()))
 			.findFirst()
 			.orElse(null);
+		int requestedQuantity = existing == null
+			? request.quantity() : safeAdd(existing.getQuantity(), request.quantity());
+		validateRequestedAvailability(variant, requestedQuantity);
 		if (existing == null) {
 			cart.addItem(new CustomerCartItem(variant, request.quantity()));
 		} else {
-			existing.setQuantity(safeAdd(existing.getQuantity(), request.quantity()));
+			existing.setQuantity(requestedQuantity);
 		}
 		cartRepository.save(cart);
 		return toResponse(cart.getItems().stream()
@@ -102,6 +105,8 @@ public class CustomerCartService {
 	public CartResponse updateItem(UUID customerId, UUID variantId, int quantity) {
 		CustomerCart cart = getLockedCart(customerId);
 		CustomerCartItem item = findItem(cart, variantId);
+		ProductVariant variant = getActiveVariant(variantId);
+		validateRequestedAvailability(variant, quantity);
 		item.setQuantity(quantity);
 		return toResponse(cart.getItems().stream()
 			.map(cartItem -> new CartItemRequest(
@@ -135,18 +140,18 @@ public class CustomerCartService {
 				(first, ignored) -> first,
 				LinkedHashMap::new));
 		for (Map.Entry<UUID, Integer> entry : incoming.entrySet()) {
-			ProductVariant variant = variantRepository.findById(entry.getKey())
-				.orElseThrow(() -> new ResponseStatusException(
-					HttpStatus.CONFLICT,
-					"A saved item can no longer be found in the catalogue"));
+			ProductVariant variant = getActiveVariant(entry.getKey());
 			CustomerCartItem existing = cart.getItems().stream()
 				.filter(item -> item.getVariant().getId().equals(entry.getKey()))
 				.findFirst()
 				.orElse(null);
 			if (existing == null) {
+				validateRequestedAvailability(variant, entry.getValue());
 				cart.addItem(new CustomerCartItem(variant, entry.getValue()));
 			} else {
-				existing.setQuantity(safeAdd(existing.getQuantity(), entry.getValue()));
+				int requestedQuantity = safeAdd(existing.getQuantity(), entry.getValue());
+				validateRequestedAvailability(variant, requestedQuantity);
+				existing.setQuantity(requestedQuantity);
 			}
 		}
 		cartRepository.save(cart);
@@ -196,6 +201,15 @@ public class CustomerCartService {
 				"This product option is no longer available");
 		}
 		return variant;
+	}
+
+	private void validateRequestedAvailability(ProductVariant variant, int quantity) {
+		if (quantity > variant.getStockOnHand() && !variant.isPreorderEnabled()) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+				variant.getStockOnHand() == 0
+					? "This product option is out of stock."
+					: "Only " + variant.getStockOnHand() + " unit(s) of this option are currently available.");
+		}
 	}
 
 	private List<CartItemRequest> normalizeItems(List<CartItemRequest> items) {

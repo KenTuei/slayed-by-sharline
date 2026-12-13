@@ -171,6 +171,10 @@ export interface AdminProductVariantFields {
   stockAdjustmentReason?: string | null
 }
 
+export type AdminBulkProductVariantFields = AdminProductVariantFields & {
+  id: string | null
+}
+
 export class AdminApiError extends Error {
   readonly status?: number
 
@@ -516,6 +520,20 @@ export function createAdminProduct(
     .then(normalizeAdminProduct)
 }
 
+export function createAdminProductWithVariants(
+  product: AdminProductFields,
+  variants: AdminBulkProductVariantFields[],
+): Promise<AdminProduct> {
+  return requestJson<AdminProductPayload>('/api/admin/products/bulk', 'POST', {
+    product,
+    variants: variants.map((variant) => {
+      const payload = { ...variant }
+      Reflect.deleteProperty(payload, 'id')
+      return payload
+    }),
+  }).then(normalizeAdminProduct)
+}
+
 export function updateAdminProduct(
   productId: string,
   product: AdminProductFields,
@@ -548,5 +566,16 @@ export function updateAdminProductVariant(
     `/api/admin/products/${encodeURIComponent(productId)}/variants/${encodeURIComponent(variantId)}`,
     'PUT',
     variant,
+  ).then(normalizeAdminProduct)
+}
+
+export function updateAdminProductVariantsInBulk(
+  productId: string,
+  variants: AdminBulkProductVariantFields[],
+): Promise<AdminProduct> {
+  return requestJson<AdminProductPayload>(
+    `/api/admin/products/${encodeURIComponent(productId)}/variants/bulk`,
+    'PUT',
+    { variants: variants.map(({ id, ...variant }) => ({ id, variant })) },
   ).then(normalizeAdminProduct)
 }
