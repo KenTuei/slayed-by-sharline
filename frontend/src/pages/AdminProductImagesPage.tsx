@@ -178,18 +178,24 @@ export function AdminProductImagesPage({ embedded = false, product }: { embedded
     setUploadProgress(progress)
 
     let uploadedNow = 0
+    let failedFileName = ''
     try {
       for (let index = 0; index < selectedFiles.length; index += 1) {
         const file = selectedFiles[index]
         if (uploadedFiles.current.has(file)) continue
+        failedFileName = file.name
         const result = await uploadProductImage(
           selectedProductId,
           file,
           `Product view ${images.filter((image) => !isStockPhoto(image)).length + uploadedFiles.current.size + 1}`,
-          (percent) => setUploadProgress((current) => ({ ...current, [file.name]: percent })),
+          (percent) => {
+            window.dispatchEvent(new Event('sbs-user-activity'))
+            setUploadProgress((current) => ({ ...current, [file.name]: percent }))
+          },
         )
         uploadedNow += 1
         uploadedFiles.current.add(file)
+        failedFileName = ''
         setUploadProgress((current) => ({ ...current, [file.name]: 100 }))
         setImages((current) => {
           const next = [...current.filter((image) => !isStockPhoto(image)), result]
@@ -208,7 +214,10 @@ export function AdminProductImagesPage({ embedded = false, product }: { embedded
           : `Uploaded ${selectedFiles.length} images.`,
       )
     } catch (uploadError) {
-      setError(`${uploadedNow ? `Uploaded ${uploadedNow} image${uploadedNow === 1 ? '' : 's'}. ` : ''}${getErrorMessage(uploadError)}`)
+      const authenticationHint = uploadError instanceof Error && 'status' in uploadError && uploadError.status === 401
+        ? ' Your sign-in may have expired. Sign in again before retrying; successful uploads are retained and will not be uploaded again.'
+        : ''
+      setError(`${uploadedNow ? `Uploaded ${uploadedNow} image${uploadedNow === 1 ? '' : 's'}. ` : ''}${failedFileName ? `${failedFileName} was not uploaded. ` : ''}${getErrorMessage(uploadError)}${authenticationHint}`)
     } finally {
       setIsUploading(false)
       if (uploadedFiles.current.size === 0) setUploadProgress({})

@@ -36,6 +36,7 @@ import com.slayedbysharline.backend.auth.domain.UserRole;
 import com.slayedbysharline.backend.auth.security.AuthCookieService;
 import com.slayedbysharline.backend.auth.service.AuthService;
 import com.slayedbysharline.backend.auth.service.JwtTokenService;
+import com.slayedbysharline.backend.auth.service.AuthSessionService;
 import com.slayedbysharline.backend.auth.service.EmailVerificationService;
 import com.slayedbysharline.backend.auth.service.GoogleIdentityService;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
@@ -62,6 +63,7 @@ class AuthControllerTest {
 	@MockitoBean private EmailVerificationService verificationService;
 	@MockitoBean private UserAccountRepository userAccounts;
 	@MockitoBean private GoogleIdentityService googleIdentityService;
+	@MockitoBean private AuthSessionService authSessionService;
 
 	@Test
 	void providesCsrfTokenAndSetsReadableCsrfCookie() throws Exception {
@@ -89,10 +91,17 @@ class AuthControllerTest {
 			.maxAge(Duration.ofMinutes(30))
 			.build();
 		when(authService.register(any(RegisterRequest.class))).thenReturn(account);
-		when(jwtTokenService.createToken(account)).thenReturn("signed-test-token");
+		when(jwtTokenService.createToken(eq(account), any(java.time.Instant.class), any(UUID.class))).thenReturn("signed-test-token");
 		when(jwtTokenService.getLifetime()).thenReturn(Duration.ofMinutes(30));
+		var session = new AuthSessionService.SessionGrant(account, UUID.randomUUID(), "opaque-refresh-token",
+			java.time.Instant.now().plus(Duration.ofHours(12)), java.time.Instant.now().plus(Duration.ofMinutes(30)));
+		when(authSessionService.create(account)).thenReturn(session);
 		when(authCookieService.createAuthCookie(eq("signed-test-token"), any(Duration.class)))
 			.thenReturn(authCookie);
+		when(authCookieService.createRefreshCookie(eq("opaque-refresh-token"), any(Duration.class)))
+			.thenReturn(ResponseCookie.from("SBS-REFRESH", "opaque-refresh-token").httpOnly(true).secure(true).sameSite("None").path("/api/auth").maxAge(Duration.ofHours(12)).build());
+		when(authCookieService.clearAuthCookie()).thenReturn(ResponseCookie.from("SBS-AUTH", "").httpOnly(true).secure(true).sameSite("None").path("/api").maxAge(Duration.ZERO).build());
+		when(authCookieService.clearRefreshCookie()).thenReturn(ResponseCookie.from("SBS-REFRESH", "").httpOnly(true).secure(true).sameSite("None").path("/api/auth").maxAge(Duration.ZERO).build());
 
 		mockMvc.perform(post("/api/auth/register")
 				.cookie(csrfCookie)
@@ -113,7 +122,40 @@ class AuthControllerTest {
 			.andExpect(jsonPath("$.token").doesNotExist())
 			.andExpect(header().string("Set-Cookie", containsString("HttpOnly")));
 
+		assertThat(mockMvc.perform(post("/api/auth/logout").cookie(csrfCookie)
+				.header("X-XSRF-TOKEN", csrfCookie.getValue()))
+			.andReturn().getResponse().getHeaders("Set-Cookie"))
+			.anySatisfy(cookie -> assertThat(cookie).contains("SBS-AUTH=").contains("Path=/api"))
+			.anySatisfy(cookie -> assertThat(cookie).contains("SBS-REFRESH=").contains("Path=/api/auth"));
+
 		verify(authService).register(any(RegisterRequest.class));
+	}
+
+	@Test
+	void renewalRotatesBothCookiesWithoutAnAccessTokenAndReturnsExpiryHeaders() throws Exception {
+		UserAccount account = mockAccount();
+		java.time.Instant absoluteExpiry = java.time.Instant.now().plus(Duration.ofHours(6));
+		java.time.Instant idleExpiry = java.time.Instant.now().plus(Duration.ofMinutes(30));
+		when(authSessionService.renew("refresh-before")).thenReturn(java.util.Optional.of(
+			new AuthSessionService.SessionGrant(account, UUID.randomUUID(), "refresh-after", absoluteExpiry, idleExpiry)));
+		when(jwtTokenService.getLifetime()).thenReturn(Duration.ofMinutes(30));
+		when(jwtTokenService.createToken(eq(account), any(java.time.Instant.class), any(UUID.class))).thenReturn("rotated-access-token");
+		when(authCookieService.createAuthCookie(eq("rotated-access-token"), any(Duration.class)))
+			.thenReturn(ResponseCookie.from("SBS-AUTH", "rotated-access-token").httpOnly(true).secure(true).sameSite("None").path("/api").maxAge(Duration.ofMinutes(30)).build());
+		when(authCookieService.createRefreshCookie(eq("refresh-after"), any(Duration.class)))
+			.thenReturn(ResponseCookie.from("SBS-REFRESH", "refresh-after").httpOnly(true).secure(true).sameSite("None").path("/api/auth").maxAge(Duration.ofHours(6)).build());
+
+		var response = mockMvc.perform(post("/api/auth/session/renew")
+				.cookie(new Cookie("SBS-REFRESH", "refresh-before"))
+				.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+			.andExpect(status().isNoContent())
+			.andExpect(header().string("X-SBS-SESSION-EXPIRES-AT", absoluteExpiry.toString()))
+			.andExpect(header().string("X-SBS-SESSION-IDLE-EXPIRES-AT", idleExpiry.toString()))
+			.andReturn().getResponse();
+
+		assertThat(response.getHeaders("Set-Cookie"))
+			.anySatisfy(cookie -> assertThat(cookie).contains("SBS-AUTH=rotated-access-token").contains("SameSite=None").contains("Secure"))
+			.anySatisfy(cookie -> assertThat(cookie).contains("SBS-REFRESH=refresh-after").contains("SameSite=None").contains("Secure"));
 	}
 
 	@Test

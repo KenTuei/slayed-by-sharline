@@ -2,6 +2,8 @@ package com.slayedbysharline.backend.auth.api;
 
 import java.util.List;
 import java.util.UUID;
+import java.time.Duration;
+import java.time.Instant;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -32,6 +35,7 @@ import com.slayedbysharline.backend.auth.api.ChangePasswordRequest;
 import com.slayedbysharline.backend.auth.security.AuthCookieService;
 import com.slayedbysharline.backend.auth.service.AuthService;
 import com.slayedbysharline.backend.auth.service.JwtTokenService;
+import com.slayedbysharline.backend.auth.service.AuthSessionService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -43,6 +47,7 @@ public class AuthController {
 	@Autowired private EmailVerificationService verificationService;
 	@Autowired private UserAccountRepository userAccounts;
 	@Autowired private GoogleIdentityService googleIdentityService;
+	@Autowired private AuthSessionService authSessionService;
 
 	public AuthController(
 			AuthService authService,
@@ -61,7 +66,7 @@ public class AuthController {
 		UserAccount account = authService.changePassword(
 			UUID.fromString(jwt.getSubject()),
 			request);
-		setAuthCookie(response, account);
+		setSessionCookies(response, account, authSessionService.create(account));
 		return ResponseEntity.noContent()
 			.cacheControl(CacheControl.noStore())
 			.build();
@@ -80,7 +85,7 @@ public class AuthController {
 			HttpServletResponse response) {
 		UserAccount account = authService.register(request);
 		try { verificationService.issue(account); } catch (RuntimeException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Your account was created, but verification email could not be sent. Sign in and request another email."); }
-		setAuthCookie(response, account);
+		setSessionCookies(response, account, authSessionService.create(account));
 		return ResponseEntity.status(HttpStatus.CREATED)
 			.cacheControl(CacheControl.noStore())
 			.body(AuthUserResponse.from(account));
@@ -104,7 +109,7 @@ public class AuthController {
 
 	@PostMapping("/google")
 	public ResponseEntity<AuthUserResponse> googleLogin(@Valid @RequestBody GoogleCredentialRequest request, HttpServletResponse response) {
-		var result=googleIdentityService.authenticate(request.credential()); setAuthCookie(response,result.account());
+		var result=googleIdentityService.authenticate(request.credential()); setSessionCookies(response,result.account(),authSessionService.create(result.account()));
 		return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AuthUserResponse.from(result.account()));
 	}
 	@PostMapping("/google/link")
@@ -113,7 +118,7 @@ public class AuthController {
 	}
 	@PostMapping("/phone")
 	public ResponseEntity<AuthUserResponse> completePhone(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody PhoneCompletionRequest request,HttpServletResponse response) {
-		UserAccount account=googleIdentityService.completePhone(UUID.fromString(jwt.getSubject()),request.phoneNumber()); setAuthCookie(response,account); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AuthUserResponse.from(account));
+		UserAccount account=googleIdentityService.completePhone(UUID.fromString(jwt.getSubject()),request.phoneNumber()); setSessionCookies(response,account,authSessionService.create(account)); return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(AuthUserResponse.from(account));
 	}
 
 	@PostMapping("/login")
@@ -121,33 +126,65 @@ public class AuthController {
 			@Valid @RequestBody LoginRequest request,
 			HttpServletResponse response) {
 		UserAccount account = authService.authenticate(request.identifier(), request.password());
-		setAuthCookie(response, account);
+		setSessionCookies(response, account, authSessionService.create(account));
 		return ResponseEntity.ok()
 			.cacheControl(CacheControl.noStore())
 			.body(AuthUserResponse.from(account));
 	}
 
 	@GetMapping("/me")
-	public ResponseEntity<AuthUserResponse> currentUser(@AuthenticationPrincipal Jwt jwt) {
+	public ResponseEntity<AuthUserResponse> currentUser(
+			@AuthenticationPrincipal Jwt jwt,
+			@CookieValue(name = "SBS-REFRESH", required = false) String refreshToken) {
 		AuthUserResponse currentUser = userAccounts.findById(UUID.fromString(jwt.getSubject()))
 			.map(AuthUserResponse::from).orElseThrow();
-		return ResponseEntity.ok()
-			.cacheControl(CacheControl.noStore())
-			.body(currentUser);
+		ResponseEntity.BodyBuilder response = ResponseEntity.ok().cacheControl(CacheControl.noStore());
+		authSessionService.sessionTimes(refreshToken).ifPresent(times -> response
+			.header("X-SBS-SESSION-EXPIRES-AT", times.absoluteExpiresAt().toString())
+			.header("X-SBS-SESSION-IDLE-EXPIRES-AT", times.idleExpiresAt().toString()));
+		return response.body(currentUser);
+	}
+
+	@PostMapping("/session/renew")
+	public ResponseEntity<Void> renewSession(
+			@CookieValue(name = "SBS-REFRESH", required = false) String refreshToken,
+			HttpServletResponse response) {
+		var renewed = authSessionService.renew(refreshToken);
+		if (renewed.isEmpty()) {
+			clearSessionCookies(response);
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).cacheControl(CacheControl.noStore()).build();
+		}
+		setSessionCookies(response, renewed.get().account(), renewed.get());
+		return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
 	}
 
 	@PostMapping("/logout")
-	public ResponseEntity<Void> logout(HttpServletResponse response) {
-		response.addHeader("Set-Cookie", authCookieService.clearAuthCookie().toString());
+	public ResponseEntity<Void> logout(
+			@CookieValue(name = "SBS-REFRESH", required = false) String refreshToken,
+			HttpServletResponse response) {
+		authSessionService.revoke(refreshToken);
+		clearSessionCookies(response);
 		return ResponseEntity.noContent()
 			.cacheControl(CacheControl.noStore())
 			.build();
 	}
 
-	private void setAuthCookie(HttpServletResponse response, UserAccount account) {
-		String token = jwtTokenService.createToken(account);
-		response.addHeader(
-			"Set-Cookie",
-			authCookieService.createAuthCookie(token, jwtTokenService.getLifetime()).toString());
+	private void setSessionCookies(HttpServletResponse response, UserAccount account,
+			AuthSessionService.SessionGrant session) {
+		Instant now = Instant.now();
+		Instant accessExpiry = now.plus(jwtTokenService.getLifetime());
+		if (session.absoluteExpiresAt().isBefore(accessExpiry)) accessExpiry = session.absoluteExpiresAt();
+		Duration accessLifetime = Duration.between(now, accessExpiry);
+		Duration refreshLifetime = Duration.between(now, session.absoluteExpiresAt());
+		String token = jwtTokenService.createToken(account, session.absoluteExpiresAt(), session.sessionId());
+		response.addHeader("Set-Cookie", authCookieService.createAuthCookie(token, accessLifetime).toString());
+		response.addHeader("Set-Cookie", authCookieService.createRefreshCookie(session.refreshToken(), refreshLifetime).toString());
+		response.setHeader("X-SBS-SESSION-EXPIRES-AT", session.absoluteExpiresAt().toString());
+		response.setHeader("X-SBS-SESSION-IDLE-EXPIRES-AT", session.idleExpiresAt().toString());
+	}
+
+	private void clearSessionCookies(HttpServletResponse response) {
+		response.addHeader("Set-Cookie", authCookieService.clearAuthCookie().toString());
+		response.addHeader("Set-Cookie", authCookieService.clearRefreshCookie().toString());
 	}
 }

@@ -49,6 +49,26 @@ public class AuthCookieService {
 			.build();
 	}
 
+	public ResponseCookie createRefreshCookie(String token, Duration lifetime) {
+		return ResponseCookie.from("SBS-REFRESH", token)
+			.httpOnly(true)
+			.secure(secure)
+			.sameSite(sameSite)
+			.path("/api/auth")
+			.maxAge(lifetime)
+			.build();
+	}
+
+	public ResponseCookie clearRefreshCookie() {
+		return ResponseCookie.from("SBS-REFRESH", "")
+			.httpOnly(true)
+			.secure(secure)
+			.sameSite(sameSite)
+			.path("/api/auth")
+			.maxAge(Duration.ZERO)
+			.build();
+	}
+
 	public boolean isSecure() {
 		return secure;
 	}

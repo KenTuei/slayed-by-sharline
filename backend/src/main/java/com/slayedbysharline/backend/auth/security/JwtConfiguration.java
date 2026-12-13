@@ -2,6 +2,8 @@ package com.slayedbysharline.backend.auth.security;
 
 import java.util.Base64;
 import java.util.UUID;
+import java.time.Instant;
+import java.util.List;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -22,6 +24,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
+import com.slayedbysharline.backend.auth.persistence.AuthSessionRepository;
 
 @Configuration
 public class JwtConfiguration {
@@ -52,7 +55,8 @@ public class JwtConfiguration {
 	JwtDecoder authJwtDecoder(
 			SecretKey authJwtSecretKey,
 			@Value("${app.auth.jwt.issuer:slayed-by-sharline}") String issuer,
-			UserAccountRepository userAccountRepository) {
+			UserAccountRepository userAccountRepository,
+			AuthSessionRepository authSessionRepository) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(authJwtSecretKey)
 			.macAlgorithm(MacAlgorithm.HS256)
 			.build();
@@ -68,10 +72,24 @@ public class JwtConfiguration {
 			Integer authVersion = authVersionClaim instanceof Number number
 				? number.intValue()
 				: null;
+			UUID sessionId;
+			try {
+				sessionId = UUID.fromString(jwt.getClaimAsString("sid"));
+			}
+			catch (RuntimeException exception) {
+				return invalidSession();
+			}
+			List<String> tokenRoles = jwt.getClaimAsStringList("roles");
+			if (tokenRoles == null || tokenRoles.isEmpty()) return invalidSession();
 			return userAccountRepository.findById(accountId)
 				.filter(account -> account.isEnabled()
 					&& authVersion != null
-					&& account.getAuthVersion() == authVersion)
+					&& account.getAuthVersion() == authVersion
+					&& account.getRoles().stream().map(Enum::name).sorted().toList().equals(tokenRoles))
+				.flatMap(account -> authSessionRepository.findByIdAndAccountId(sessionId, accountId)
+					.filter(session -> session.getAuthVersion() == authVersion
+						&& Instant.now().isBefore(session.getLastActivityAt().plus(com.slayedbysharline.backend.auth.service.AuthSessionService.IDLE_TIMEOUT))
+						&& Instant.now().isBefore(session.getAbsoluteExpiresAt())))
 				.map(ignored -> OAuth2TokenValidatorResult.success())
 				.orElseGet(JwtConfiguration::invalidSession);
 		};

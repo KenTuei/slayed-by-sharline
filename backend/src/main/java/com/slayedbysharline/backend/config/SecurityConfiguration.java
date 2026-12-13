@@ -35,8 +35,12 @@ public class SecurityConfiguration {
 			.map(String::trim)
 			.filter(origin -> !origin.isEmpty())
 			.toList());
+		if (configuration.getAllowedOrigins().contains("*")) {
+			throw new IllegalStateException("Credentialed CORS requires explicit allowed origins; wildcard origins are not permitted.");
+		}
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN"));
+		configuration.setExposedHeaders(List.of("X-SBS-SESSION-EXPIRES-AT", "X-SBS-SESSION-IDLE-EXPIRES-AT"));
 		configuration.setAllowCredentials(true);
 		configuration.setMaxAge(3600L);
 
@@ -75,7 +79,7 @@ public class SecurityConfiguration {
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
-				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/email-verification/confirm").permitAll()
+				.requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/google", "/api/auth/email-verification/confirm", "/api/auth/session/renew").permitAll()
 				.requestMatchers(HttpMethod.POST, "/api/auth/google/link", "/api/auth/phone").hasRole("CUSTOMER")
 				.requestMatchers(HttpMethod.POST, "/api/auth/email-verification/request").hasRole("CUSTOMER")
 				.requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
