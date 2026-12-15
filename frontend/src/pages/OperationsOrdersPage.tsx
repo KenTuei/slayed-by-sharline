@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import type { CustomerOrder, OrderStatus } from '../services/cart'
+import { setAdminOrderDeliveryFee } from '../services/admin'
 import {
   getOrderPaymentSummary,
   getOperationsOrders,
   recordManualOrderPayment,
-  setOperationsOrderDeliveryFee,
   updateOperationsOrderStatus,
 } from '../services/operations'
 import type {
@@ -163,6 +163,11 @@ export function OperationsOrdersPage({
   }
 
   const saveDeliveryFee = async (order: CustomerOrder) => {
+    if (mode !== 'admin') {
+      setError('Only an administrator can set the Nairobi delivery fee.')
+      return
+    }
+
     const rawFee =
       deliveryFeeDrafts[order.orderReference] ??
       (order.deliveryFeeKes === null ? '' : String(order.deliveryFeeKes))
@@ -175,7 +180,7 @@ export function OperationsOrdersPage({
     setBusyReference(order.orderReference)
     setError('')
     try {
-      const updated = await setOperationsOrderDeliveryFee(
+      const updated = await setAdminOrderDeliveryFee(
         order.orderReference,
         deliveryFeeKes,
       )
@@ -434,11 +439,11 @@ export function OperationsOrdersPage({
                       </span>
                       <p className="mt-1 text-xs text-mocha">
                         {order.deliveryFeeKes === null
-                          ? 'Delivery fee and final total await a staff quote.'
+                          ? 'Delivery fee and final total await an admin quote.'
                           : `Delivery ${formatKes(order.deliveryFeeKes)} · Total ${formatKes(order.orderTotalKes ?? order.itemSubtotalKes)}`}
                       </p>
                     </div>
-                    {order.status === 'PENDING_CONFIRMATION' && (
+                    {mode === 'admin' && order.status === 'PENDING_CONFIRMATION' && (
                         <div className="flex flex-wrap items-end gap-3">
                           <label className="grid gap-1 text-xs font-semibold text-mocha">
                             Nairobi delivery fee (KES)

@@ -366,7 +366,7 @@ export function AdminReportsPage() {
                   <ul className="mt-4 space-y-3">
                     {reports.operatorActivity.map((operator) => (
                       <li
-                        key={operator.operatorName}
+                        key={operator.operatorId}
                         className="flex justify-between gap-3 text-sm"
                       >
                         <span className="truncate text-brown">

@@ -9,17 +9,24 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.slayedbysharline.backend.catalogue.domain.Product;
 import com.slayedbysharline.backend.catalogue.domain.ProductStatus;
+import jakarta.persistence.LockModeType;
 
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
 	long countByStatus(ProductStatus status);
 	boolean existsBySlug(String slug);
 	Optional<Product> findBySlug(String slug);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select product from Product product where product.id = :id")
+	Optional<Product> findByIdForUpdate(@Param("id") UUID id);
+
 	boolean existsBySlugAndIdNot(String slug, UUID id);
 
 	@EntityGraph(attributePaths = "category")

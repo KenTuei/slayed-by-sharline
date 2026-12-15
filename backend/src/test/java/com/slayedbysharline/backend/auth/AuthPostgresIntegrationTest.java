@@ -21,8 +21,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+	properties = {
+		"app.notifications.email-from=auth-integration@example.test",
+		"management.health.mail.enabled=false"
+	})
 @EnabledIfEnvironmentVariable(
 	named = "RUN_POSTGRES_INTEGRATION_TESTS",
 	matches = "true")
@@ -34,9 +40,13 @@ class AuthPostgresIntegrationTest {
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
+	@MockitoBean
+	private JavaMailSender mailSender;
+
 	@Test
 	void registersSignsInReadsCurrentUserAndLogsOutWithCsrfProtection() throws Exception {
 		String email = "auth-integration-" + UUID.randomUUID() + "@example.com";
+		String phoneNumber = uniquePhoneNumber();
 		CookieManager cookieManager = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
 		HttpClient client = HttpClient.newBuilder()
 			.cookieHandler(cookieManager)
@@ -58,7 +68,7 @@ class AuthPostgresIntegrationTest {
 					{"fullName":"Auth Integration","email":"%s","password":"a-secure-password"}
 					""".formatted(email),
 				null);
-			assertThat(missingCsrf.statusCode()).isEqualTo(401);
+			assertThat(missingCsrf.statusCode()).isEqualTo(403);
 
 			HttpResponse<String> registration = post(
 				client,
@@ -67,10 +77,11 @@ class AuthPostgresIntegrationTest {
 					{
 					  "fullName": "Auth Integration",
 					  "email": "%s",
+				  "phoneNumber": "%s",
 					  "password": "a-secure-password",
 					  "roles": ["ADMIN"]
 					}
-					""".formatted(email),
+				""".formatted(email, phoneNumber),
 				csrfToken);
 			assertThat(registration.statusCode()).isEqualTo(201);
 			assertThat(registration.headers().firstValue("Set-Cookie").orElse(""))
@@ -78,6 +89,8 @@ class AuthPostgresIntegrationTest {
 				.contains("HttpOnly")
 				.contains("SameSite=Lax");
 			assertThat(registration.body()).contains("\"roles\":[\"CUSTOMER\"]");
+			assertThat(registration.body()).contains("\"phoneNumber\":\"" + phoneNumber + "\"");
+			assertThat(registration.body()).contains("\"emailVerified\":false");
 			assertThat(registration.body()).doesNotContain("\"token\"");
 			assertThat(cookieManager.getCookieStore().getCookies())
 				.anySatisfy(cookie -> {
@@ -88,17 +101,18 @@ class AuthPostgresIntegrationTest {
 			HttpResponse<String> currentUser = get(client, "/api/auth/me");
 			assertThat(currentUser.statusCode()).isEqualTo(200);
 			assertThat(currentUser.body()).contains("\"email\":\"" + email + "\"");
+			String refreshedCsrfToken = jsonValue(get(client, "/api/auth/csrf").body(), "token");
 
 			HttpResponse<String> login = post(
 				client,
 				"/api/auth/login",
 				"""
-					{"email":"%s","password":"a-secure-password"}
-					""".formatted(email),
-				csrfToken);
+				{"identifier":"%s","password":"a-secure-password"}
+				""".formatted(email),
+				refreshedCsrfToken);
 			assertThat(login.statusCode()).isEqualTo(200);
 
-			HttpResponse<String> logout = post(client, "/api/auth/logout", "", csrfToken);
+			HttpResponse<String> logout = post(client, "/api/auth/logout", "", refreshedCsrfToken);
 			assertThat(logout.statusCode()).isEqualTo(204);
 			assertThat(logout.headers().firstValue("Set-Cookie").orElse(""))
 				.contains("SBS-AUTH=")
@@ -114,6 +128,7 @@ class AuthPostgresIntegrationTest {
 	@Test
 	void passwordChangeRequiresTheCurrentPasswordAndRevokesOtherSessions() throws Exception {
 		String email = "password-integration-" + UUID.randomUUID() + "@example.com";
+		String phoneNumber = uniquePhoneNumber();
 		CookieManager cookieManager = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
 		HttpClient client = HttpClient.newBuilder()
 			.cookieHandler(cookieManager)
@@ -125,8 +140,8 @@ class AuthPostgresIntegrationTest {
 				client,
 				"/api/auth/register",
 				"""
-					{"fullName":"Password Integration","email":"%s","password":"initial-secure-password"}
-					""".formatted(email),
+				{"fullName":"Password Integration","email":"%s","phoneNumber":"%s","password":"initial-secure-password"}
+				""".formatted(email, phoneNumber),
 				csrfToken).statusCode()).isEqualTo(201);
 			String originalAuthToken = cookieManager.getCookieStore().getCookies().stream()
 				.filter(cookie -> cookie.getName().equals("SBS-AUTH"))
@@ -148,13 +163,14 @@ class AuthPostgresIntegrationTest {
 			assertThat(get(client, "/api/auth/me").statusCode()).isEqualTo(200);
 			assertThat(getWithAuthCookie("/api/auth/me", originalAuthToken).statusCode())
 				.isEqualTo(401);
+			String refreshedCsrfToken = jsonValue(get(client, "/api/auth/csrf").body(), "token");
 			assertThat(post(
 				client,
 				"/api/auth/login",
 				"""
-					{"email":"%s","password":"replacement-secure-password"}
+				{"identifier":"%s","password":"replacement-secure-password"}
 					""".formatted(email),
-				csrfToken).statusCode()).isEqualTo(200);
+				refreshedCsrfToken).statusCode()).isEqualTo(200);
 		}
 		finally {
 			jdbcTemplate.update("DELETE FROM user_accounts WHERE email = ?", email);
@@ -203,5 +219,10 @@ class AuthPostgresIntegrationTest {
 			.matcher(json);
 		assertThat(matcher.find()).isTrue();
 		return matcher.group(1);
+	}
+
+	private String uniquePhoneNumber() {
+		long suffix = Math.floorMod(UUID.randomUUID().getMostSignificantBits(), 100_000_000L);
+		return "+2547%08d".formatted(suffix);
 	}
 }

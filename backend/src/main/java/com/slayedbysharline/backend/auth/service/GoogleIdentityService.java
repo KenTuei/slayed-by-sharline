@@ -26,14 +26,16 @@ public class GoogleIdentityService {
   this.clientId=clientId; this.accounts=accounts; this.identities=identities; this.passwords=passwords;
   if(testDecoder!=null){this.decoder=testDecoder;return;}
   NimbusJwtDecoder nimbus=NimbusJwtDecoder.withJwkSetUri("https://www.googleapis.com/oauth2/v3/certs").build();
-  OAuth2TokenValidator<Jwt> issuer=JwtValidators.createDefaultWithIssuer("https://accounts.google.com");
+  OAuth2TokenValidator<Jwt> timestamps=JwtValidators.createDefault();
+  OAuth2TokenValidator<Jwt> issuer=jwt->isAllowedGoogleIssuer(jwt.getIssuer()==null?null:jwt.getIssuer().toString())?OAuth2TokenValidatorResult.success():OAuth2TokenValidatorResult.failure(new org.springframework.security.oauth2.core.OAuth2Error("invalid_token","Google token issuer is invalid",null));
   OAuth2TokenValidator<Jwt> audience=jwt->jwt.getAudience()!=null&&jwt.getAudience().contains(clientId)?OAuth2TokenValidatorResult.success():OAuth2TokenValidatorResult.failure(new org.springframework.security.oauth2.core.OAuth2Error("invalid_token","Google token audience is invalid",null));
-  nimbus.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuer,audience)); this.decoder=nimbus;
+  nimbus.setJwtValidator(new DelegatingOAuth2TokenValidator<>(timestamps,issuer,audience)); this.decoder=nimbus;
  }
+ static boolean isAllowedGoogleIssuer(String issuer) { return "https://accounts.google.com".equals(issuer)||"accounts.google.com".equals(issuer); }
  public GoogleClaims validate(String credential) {
   if(clientId==null||clientId.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Google Sign-In is not configured.");
   try { Jwt jwt=decoder.decode(credential); String subject=jwt.getSubject(), email=jwt.getClaimAsString("email"); Object verified=jwt.getClaims().get("email_verified");
-   if(subject==null||subject.isBlank()||email==null||email.isBlank()||!(verified instanceof Boolean)||jwt.getExpiresAt()==null||!jwt.getExpiresAt().isAfter(java.time.Instant.now())||jwt.getIssuer()==null||!(jwt.getIssuer().toString().equals("https://accounts.google.com")||jwt.getIssuer().toString().equals("accounts.google.com"))||jwt.getAudience()==null||!jwt.getAudience().contains(clientId)) throw new IllegalArgumentException();
+   if(subject==null||subject.isBlank()||email==null||email.isBlank()||!(verified instanceof Boolean)||jwt.getExpiresAt()==null||!jwt.getExpiresAt().isAfter(java.time.Instant.now())||!isAllowedGoogleIssuer(jwt.getIssuer()==null?null:jwt.getIssuer().toString())||jwt.getAudience()==null||!jwt.getAudience().contains(clientId)) throw new IllegalArgumentException();
    return new GoogleClaims(subject,email.trim().toLowerCase(Locale.ROOT),Boolean.TRUE.equals(verified),jwt.getClaimAsString("name"));
   } catch(RuntimeException ex){throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Google sign-in could not be verified.");}
  }
@@ -60,10 +62,10 @@ public class GoogleIdentityService {
  @Transactional public UserAccount completePhone(UUID accountId,String submitted) {
   UserAccount account=accounts.findByIdForUpdate(accountId).orElseThrow(); if(!account.getRoles().contains(UserRole.CUSTOMER)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
   String phone=normalizePhone(submitted);
-  if(accounts.findByPhoneNumber(phone).filter(existing->!existing.getId().equals(accountId)).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"This phone number is already registered.");
+  if(accounts.findByPhoneNumber(phone).filter(existing->!existing.getId().equals(accountId)).isPresent()) throw new PhoneNumberException(HttpStatus.CONFLICT,"This phone number is already registered.");
   account.setPhoneNumber(phone); return account;
  }
- private String normalizePhone(String v){if(v==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter a valid Kenyan phone number.");String d=v.trim().replaceAll("[\\s()-]","");if(d.matches("07[0-9]{8}"))return "+254"+d.substring(1);if(d.matches("01[0-9]{8}"))return "+254"+d.substring(1);if(d.matches("254[17][0-9]{8}"))return "+"+d;if(d.matches("\\+254[17][0-9]{8}"))return d;throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Enter a valid Kenyan phone number.");}
+ private String normalizePhone(String v){if(v==null)throw new PhoneNumberException(HttpStatus.BAD_REQUEST,"Enter a valid Kenyan phone number.");String d=v.trim().replaceAll("[\\s()-]","");if(d.matches("07[0-9]{8}"))return "+254"+d.substring(1);if(d.matches("01[0-9]{8}"))return "+254"+d.substring(1);if(d.matches("254[17][0-9]{8}"))return "+"+d;if(d.matches("\\+254[17][0-9]{8}"))return d;throw new PhoneNumberException(HttpStatus.BAD_REQUEST,"Enter a valid Kenyan phone number.");}
  private String cleanName(String n){return n==null||n.isBlank()?"Slayed By Sharline Customer":n.substring(0,Math.min(150,n.length())).trim();}
  public record GoogleClaims(String subject,String email,boolean emailVerified,String name){}
  public record AuthResult(UserAccount account,boolean created){}

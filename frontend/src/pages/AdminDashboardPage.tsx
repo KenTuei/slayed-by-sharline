@@ -289,14 +289,19 @@ export function AdminDashboardPage() {
           eyebrow="Slayed By Sharline · Nairobi"
           title="Dashboard overview"
           description="A live view of catalogue health, customer orders and delivered sales."
-          action={<button
-            type="button"
-            onClick={() => void Promise.all([loadOverview(), loadReports(), loadOrders()])}
-            disabled={overviewLoading || reportsLoading || ordersLoading}
-            className="min-h-10 rounded-lg border border-[#d8c8b6] bg-[#fffdfa] px-4 text-xs font-semibold text-[#49372b] transition-colors hover:bg-[#f2e9de] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a77b] disabled:opacity-50"
-          >
-            Refresh overview
-          </button>}
+          action={<div className="flex flex-wrap gap-2">
+            <Link to="/admin/reviews" className="inline-flex min-h-10 items-center rounded-lg border border-[#d8c8b6] bg-[#fffdfa] px-4 text-xs font-semibold text-[#49372b] transition-colors hover:bg-[#f2e9de] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a77b]">
+              Review moderation
+            </Link>
+            <button
+              type="button"
+              onClick={() => void Promise.all([loadOverview(), loadReports(), loadOrders()])}
+              disabled={overviewLoading || reportsLoading || ordersLoading}
+              className="min-h-10 rounded-lg border border-[#d8c8b6] bg-[#fffdfa] px-4 text-xs font-semibold text-[#49372b] transition-colors hover:bg-[#f2e9de] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a77b] disabled:opacity-50"
+            >
+              Refresh overview
+            </button>
+          </div>}
         />
 
         {overviewLoading ? (

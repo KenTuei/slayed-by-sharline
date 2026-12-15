@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import { CustomerProductCard } from '../components/customer/CustomerProductCard'
+import { useWishlist } from '../contexts/wishlist-context'
 import { useAuth } from '../hooks/useAuth'
 import { getProduct } from '../services/catalogue'
 import type { ProductSummaryResponse } from '../services/catalogue'
@@ -11,10 +12,19 @@ import {
   getWishlist, submitCustomerReview, updateAddress,
 } from '../services/customer'
 import type {
-  CustomerAddress, CustomerAddressInput, CustomerReview, EligibleReview,
+  CustomerAddress, CustomerAddressInput, CustomerReview, CustomerWishlistItem, EligibleReview,
 } from '../services/customer'
 import { GoogleIdentityButton } from '../components/auth/GoogleIdentityButton'
 import { linkGoogle } from '../services/auth'
+import { loadWishlistProducts } from '../services/wishlist-products'
+
+async function fetchWishlistProducts() {
+  const saved = await getWishlist()
+  return loadWishlistProducts(saved, async (item) => {
+    const detail = await getProduct(item.productSlug, new AbortController().signal)
+    return detail.product
+  })
+}
 
 function AccountPageHeader({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
   return <header className="mb-7 border-b border-[#e5d8c8] pb-5"><p className="text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-[#806b5b]">{eyebrow}</p><h2 className="mt-2 font-display text-3xl text-[#38271f] sm:text-4xl">{title}</h2><p className="mt-2 text-sm leading-6 text-[#806b5b]">{description}</p></header>
@@ -57,27 +67,62 @@ export function CustomerAddressesPage() {
   const remove = async (address: CustomerAddress) => { if (!window.confirm(`Remove the ${address.label} delivery address?`)) return; setError(''); try { await deleteAddress(address.id); await reload() } catch (failure) { setError(failure instanceof Error ? failure.message : 'Address could not be removed.') } }
   const inputClass = 'mt-1 w-full rounded-lg border border-[#d8c8b6] bg-[#fffdf9] px-3 py-2.5 text-sm text-[#38271f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a77b]'
   return <section className="py-8 sm:py-10"><PageContainer><AccountPageHeader eyebrow="My account" title="My addresses" description="Keep your Nairobi delivery details ready for your next order."/>{error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}{notice && <p role="status" className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
-    <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]"><form onSubmit={(event) => void save(event)} className="order-2 rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-5 lg:order-1"><h3 className="font-display text-xl text-[#38271f]">{editing ? 'Edit address' : 'Add a delivery address'}</h3><div className="mt-4 grid gap-3 sm:grid-cols-2">{([['label','Address label'],['customerPhone','Phone'],['streetAddress','Street address'],['areaEstate','Area or estate'],['buildingOrLandmark','Building or landmark']] as const).map(([key,label])=><label key={key} className={`text-xs font-semibold text-[#665449] ${key==='buildingOrLandmark'?'sm:col-span-2':''}`}>{label}<input required type="text" value={form[key]} onChange={(event)=>setForm((current)=>({...current,[key]:event.currentTarget.value}))} className={inputClass}/></label>)}</div><label className="mt-4 flex items-center gap-2 text-sm text-[#604735]"><input type="checkbox" checked={form.isDefault} onChange={(event)=>setForm((current)=>({...current,isDefault:event.currentTarget.checked}))}/>Make this my default address</label><div className="mt-5 flex flex-wrap gap-3"><button disabled={busy} className="min-h-10 rounded-full bg-[#38271f] px-5 text-sm font-semibold text-[#f8f2e9] disabled:opacity-50">{busy ? 'Saving…' : editing ? 'Save changes' : 'Save address'}</button>{editing && <button type="button" onClick={()=>{setEditing(null);setForm(blankAddress)}} className="min-h-10 rounded-full border border-[#c9b8a5] px-5 text-sm font-semibold">Cancel</button>}</div></form>
+    <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]"><form onSubmit={(event) => void save(event)} className="order-2 rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-5 lg:order-1"><h3 className="font-display text-xl text-[#38271f]">{editing ? 'Edit address' : 'Add a delivery address'}</h3><div className="mt-4 grid gap-3 sm:grid-cols-2">{([['label','Address label',60],['customerPhone','Phone',30],['streetAddress','Street address',200],['areaEstate','Area or estate',120],['buildingOrLandmark','Building or landmark',160]] as const).map(([key,label,maxLength])=><label key={key} className={`text-xs font-semibold text-[#665449] ${key==='buildingOrLandmark'?'sm:col-span-2':''}`}>{label}<input required type="text" maxLength={maxLength} value={form[key]} onChange={(event)=>setForm((current)=>({...current,[key]:event.currentTarget.value}))} className={inputClass}/></label>)}</div><label className="mt-4 flex items-center gap-2 text-sm text-[#604735]"><input type="checkbox" checked={form.isDefault} onChange={(event)=>setForm((current)=>({...current,isDefault:event.currentTarget.checked}))}/>Make this my default address</label><div className="mt-5 flex flex-wrap gap-3"><button disabled={busy} className="min-h-10 rounded-full bg-[#38271f] px-5 text-sm font-semibold text-[#f8f2e9] disabled:opacity-50">{busy ? 'Saving…' : editing ? 'Save changes' : 'Save address'}</button>{editing && <button type="button" onClick={()=>{setEditing(null);setForm(blankAddress)}} className="min-h-10 rounded-full border border-[#c9b8a5] px-5 text-sm font-semibold">Cancel</button>}</div></form>
       <div className="order-1 space-y-3 lg:order-2">{loading ? <p role="status" className="py-8 text-sm text-[#806b5b]">Loading saved addresses…</p> : addresses.length===0 ? <div className="rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-5"><p className="font-display text-xl text-[#38271f]">No saved addresses yet</p><p className="mt-2 text-sm leading-6 text-[#806b5b]">Add a delivery address here for easier checkout. Delivery availability and final fees are confirmed before an order is finalised.</p></div> : addresses.map((address)=><article key={address.id} className="rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-4"><div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-[#38271f]">{address.label}{address.isDefault && <span className="ml-2 rounded-full bg-[#f2e8d9] px-2 py-1 text-[0.6rem] uppercase text-[#684c31]">Default</span>}</h3><p className="mt-2 text-sm leading-6 text-[#665449]">{address.customerPhone}<br/>{address.streetAddress}<br/>{address.areaEstate}<br/>{address.buildingOrLandmark}</p></div><div className="flex shrink-0 gap-3 text-xs font-semibold"><button onClick={()=>edit(address)} className="underline">Edit</button><button onClick={()=>void remove(address)} className="text-red-800 underline">Remove</button></div></div></article>)}</div>
     </div></PageContainer></section>
 }
 
 export function CustomerWishlistPage() {
+  const { isLoading: wishlistLoading, toggleProduct } = useWishlist()
   const [products, setProducts] = useState<ProductSummaryResponse[]>([])
+  const [unavailable, setUnavailable] = useState<CustomerWishlistItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const load = async () => { setLoading(true); setError(''); try { const saved = await getWishlist(); const details = await Promise.all(saved.map((item) => getProduct(item.productSlug, new AbortController().signal))); setProducts(details.map((detail) => detail.product)) } catch (failure) { setError(failure instanceof Error ? failure.message : 'Your wishlist could not load.') } finally { setLoading(false) } }
+  const [removingId, setRemovingId] = useState<string | null>(null)
+  const load = async () => {
+    setError('')
+    try {
+      const result = await fetchWishlistProducts()
+      setProducts(result.products)
+      setUnavailable(result.unavailable)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Your wishlist could not load.')
+    } finally {
+      setLoading(false)
+    }
+  }
   useEffect(() => {
     let active = true
-    getWishlist().then(async (saved) => {
-      const details = await Promise.all(saved.map((item) => getProduct(item.productSlug, new AbortController().signal)))
-      if (active) setProducts(details.map((detail) => detail.product))
-    }).catch((failure: unknown) => { if (active) setError(failure instanceof Error ? failure.message : 'Your wishlist could not load.') })
+    fetchWishlistProducts()
+      .then((result) => {
+        if (active) {
+          setProducts(result.products)
+          setUnavailable(result.unavailable)
+        }
+      })
+      .catch((failure: unknown) => {
+        if (active) setError(failure instanceof Error ? failure.message : 'Your wishlist could not load.')
+      })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
-  const remove = (productId: string, saved: boolean) => { if (!saved) setProducts((current)=>current.filter((item)=>item.id!==productId)) }
-  return <section className="py-8 sm:py-10"><PageContainer><AccountPageHeader eyebrow="My shop" title="My wishlist" description="The shoes and handbags you have saved for later."/>{error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error} <button onClick={()=>void load()} className="ml-2 font-semibold underline">Try again</button></p>}{loading ? <p role="status" className="py-10 text-sm text-[#806b5b]">Loading your saved pieces…</p> : products.length===0 ? <div className="rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-7 text-center"><p className="font-display text-2xl text-[#38271f]">Keep the pieces you love close.</p><p className="mt-2 text-sm text-[#806b5b]">Tap the heart on a product to save it here.</p><Link to="/shop" className="mt-5 inline-flex min-h-10 items-center rounded-full bg-[#38271f] px-5 text-sm font-semibold text-[#f8f2e9]">Explore the collection</Link></div> : <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">{products.map((product)=><CustomerProductCard key={product.id} product={product} initialWishlisted onWishlistChanged={remove}/>)}</div>}</PageContainer></section>
+  const removeUnavailable = async (item: CustomerWishlistItem) => {
+    setRemovingId(item.productId)
+    setError('')
+    try {
+      await toggleProduct(item.productId)
+      setUnavailable((current) => current.filter((saved) => saved.productId !== item.productId))
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'This saved item could not be removed.')
+    } finally {
+      setRemovingId(null)
+    }
+  }
+  const handleProductWishlistChanged = (productId: string, saved: boolean) => {
+    if (!saved) setProducts((current) => current.filter((product) => product.id !== productId))
+  }
+  const hasSavedItems = products.length > 0 || unavailable.length > 0
+  return <section className="py-8 sm:py-10"><PageContainer><AccountPageHeader eyebrow="My shop" title="My wishlist" description="The shoes and handbags you have saved for later."/>{error && <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error} <button onClick={()=>{setLoading(true);void load()}} className="ml-2 font-semibold underline">Try again</button></p>}{loading ? <p role="status" className="py-10 text-sm text-[#806b5b]">Loading your saved pieces…</p> : !hasSavedItems ? <div className="rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-7 text-center"><p className="font-display text-2xl text-[#38271f]">Keep the pieces you love close.</p><p className="mt-2 text-sm text-[#806b5b]">Tap the heart on a product to save it here.</p><Link to="/shop" className="mt-5 inline-flex min-h-10 items-center rounded-full bg-[#38271f] px-5 text-sm font-semibold text-[#f8f2e9]">Explore the collection</Link></div> : <>{products.length > 0 && <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">{products.map((product)=><CustomerProductCard key={product.id} product={product} onWishlistChanged={handleProductWishlistChanged}/>)}</div>}{unavailable.length > 0 && <section className="mt-8 rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-5" aria-labelledby="unavailable-wishlist-items"><h3 id="unavailable-wishlist-items" className="font-display text-xl text-[#38271f]">Saved items that could not be loaded</h3><p className="mt-1 text-sm leading-6 text-[#806b5b]">These catalogue items may no longer be available. You can remove them from your saved list.</p><ul className="mt-3 divide-y divide-[#eee4d9]">{unavailable.map((item) => <li key={item.productId} className="flex flex-wrap items-center justify-between gap-3 py-3"><span className="text-sm font-medium text-[#49372b]">{item.productName}</span><button type="button" disabled={wishlistLoading || removingId === item.productId} onClick={() => void removeUnavailable(item)} className="text-sm font-semibold text-[#604735] underline disabled:cursor-wait disabled:opacity-50">{removingId === item.productId ? 'Removing…' : 'Remove saved item'}</button></li>)}</ul></section>}</>}</PageContainer></section>
 }
 
 export function CustomerReviewsPage() {

@@ -12,6 +12,7 @@ import { AdminCustomersPage } from '../pages/AdminCustomersPage'
 import { AdminStaffPage } from '../pages/AdminStaffPage'
 import { AdminPersonalOrdersPage } from '../pages/AdminPersonalOrdersPage'
 import { AdminReportsPage } from '../pages/AdminReportsPage'
+import { AdminReviewsPage } from '../pages/AdminReviewsPage'
 import { ChangePasswordPage } from '../pages/ChangePasswordPage'
 import { CataloguePage } from '../pages/CataloguePage'
 import { CartPage } from '../pages/CartPage'
@@ -35,16 +36,6 @@ import { PersonalOrdersPage } from '../pages/PersonalOrdersPage'
 import { ProductDetailPage } from '../pages/ProductDetailPage'
 import { ContactPage } from '../pages/ContactPage'
 import { PoliciesPage } from '../pages/PoliciesPage'
-
-function StorefrontPlaceholder({
-  title,
-  description,
-}: {
-  title: string
-  description: string
-}) {
-  return <PlaceholderPage title={title} description={description} />
-}
 
 function ArchivedImageRouteRedirect() {
   const { productId } = useParams<{ productId: string }>()
@@ -108,6 +99,7 @@ export function AppRouter() {
             <Route path="personal-orders" element={<AdminPersonalOrdersPage />} />
             <Route path="security" element={<ChangePasswordPage />} />
             <Route path="reports" element={<AdminReportsPage />} />
+            <Route path="reviews" element={<AdminReviewsPage />} />
           </Route>
         </Route>
 
@@ -169,8 +161,8 @@ export function AppRouter() {
           <Route element={<RequireRole roles={['CUSTOMER']} />}>
             <Route path="checkout" element={<CheckoutPage />} />
           </Route>
-          <Route path="delivery" element={<StorefrontPlaceholder title="Delivery" description="Nairobi delivery information." />} />
-          <Route path="returns" element={<StorefrontPlaceholder title="Returns & Exchanges" description="Returns and exchange policy information." />} />
+          <Route path="delivery" element={<Navigate to="/policies#delivery" replace />} />
+          <Route path="returns" element={<Navigate to="/policies#returns" replace />} />
           <Route path="contact" element={<ContactPage />} />
           <Route path="policies" element={<PoliciesPage />} />
           <Route path="login" element={<AuthPage mode="login" />} />

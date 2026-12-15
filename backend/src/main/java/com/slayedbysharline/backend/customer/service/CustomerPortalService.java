@@ -73,8 +73,8 @@ public class CustomerPortalService {
 
 	@Transactional
 	public AddressResponse createAddress(UUID customerId, AddressRequest request) {
+		UserAccount customer = users.findByIdForUpdate(customerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Customer account not found."));
 		if (addresses.countByCustomer_Id(customerId) >= MAX_ADDRESSES) throw new ResponseStatusException(HttpStatus.CONFLICT, "You can save up to 10 delivery addresses.");
-		UserAccount customer = users.findById(customerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Customer account not found."));
 		List<CustomerAddress> current = addresses.findAllByCustomer_IdOrderByIsDefaultDescCreatedAtAsc(customerId);
 		boolean makeDefault = request.isDefault() || current.isEmpty();
 		if (makeDefault) current.forEach(address -> address.setDefault(false));
@@ -84,6 +84,7 @@ public class CustomerPortalService {
 
 	@Transactional
 	public AddressResponse updateAddress(UUID customerId, UUID addressId, AddressRequest request) {
+		users.findByIdForUpdate(customerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Customer account not found."));
 		CustomerAddress address = addresses.findByIdAndCustomer_Id(addressId, customerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Address not found."));
 		List<CustomerAddress> current = addresses.findAllByCustomer_IdOrderByIsDefaultDescCreatedAtAsc(customerId);
 		boolean makeDefault = request.isDefault();
@@ -94,6 +95,7 @@ public class CustomerPortalService {
 
 	@Transactional
 	public void deleteAddress(UUID customerId, UUID addressId) {
+		users.findByIdForUpdate(customerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Customer account not found."));
 		CustomerAddress address = addresses.findByIdAndCustomer_Id(addressId, customerId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Address not found."));
 		boolean wasDefault = address.isDefault();
 		addresses.delete(address);

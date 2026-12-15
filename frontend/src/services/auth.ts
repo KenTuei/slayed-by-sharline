@@ -9,6 +9,7 @@ export interface AuthUser {
   roles: UserRole[]
   phoneNumber?: string | null
   emailVerified?: boolean
+  verificationEmailSent?: boolean
   sessionExpiresAt?: string
   sessionIdleExpiresAt?: string
 }
@@ -86,6 +87,9 @@ function parseUser(value: unknown): AuthUser {
     roles: value.roles,
     phoneNumber: typeof value.phoneNumber === 'string' ? value.phoneNumber : null,
     emailVerified: value.emailVerified === true,
+    verificationEmailSent: typeof value.verificationEmailSent === 'boolean'
+      ? value.verificationEmailSent
+      : undefined,
     sessionExpiresAt: undefined,
   }
 }

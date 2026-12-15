@@ -5,6 +5,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -24,7 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -39,6 +43,8 @@ import com.slayedbysharline.backend.auth.service.JwtTokenService;
 import com.slayedbysharline.backend.auth.service.AuthSessionService;
 import com.slayedbysharline.backend.auth.service.EmailVerificationService;
 import com.slayedbysharline.backend.auth.service.GoogleIdentityService;
+import com.slayedbysharline.backend.auth.service.PhoneNumberException;
+import com.slayedbysharline.backend.auth.service.EmailDeliveryException;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
 import com.slayedbysharline.backend.config.SecurityConfiguration;
 
@@ -66,6 +72,7 @@ class AuthControllerTest {
 	@MockitoBean private AuthSessionService authSessionService;
 
 	@Test
+	@DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
 	void providesCsrfTokenAndSetsReadableCsrfCookie() throws Exception {
 		mockMvc.perform(get("/api/auth/csrf"))
 			.andExpect(status().isOk())
@@ -75,6 +82,53 @@ class AuthControllerTest {
 	}
 
 	@Test
+	void rejectsBlankVerificationTokenAsAFieldValidationError() throws Exception {
+		mockMvc.perform(post("/api/auth/email-verification/confirm")
+				.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"token\":\" \"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fieldErrors.token").exists());
+	}
+
+	@Test
+	void rejectsBlankGoogleCredentialBeforeCallingGoogleService() throws Exception {
+		mockMvc.perform(post("/api/auth/google")
+				.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"credential\":\"\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fieldErrors.credential").exists());
+		verify(googleIdentityService, never()).authenticate(any());
+	}
+
+	@Test
+	void phoneCompletionUsesFieldSpecificValidation() throws Exception {
+		mockMvc.perform(post("/api/auth/phone")
+				.with(jwt().jwt(token -> token.subject("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841")).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+				.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneNumber\":\"\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fieldErrors.phoneNumber").exists());
+		verify(googleIdentityService, never()).completePhone(any(), any());
+	}
+
+	@Test
+	void phoneNormalizationFailureIsMappedToPhoneField() throws Exception {
+		when(googleIdentityService.completePhone(any(), eq("123")))
+			.thenThrow(new PhoneNumberException(HttpStatus.BAD_REQUEST, "Enter a valid Kenyan phone number."));
+		mockMvc.perform(post("/api/auth/phone")
+				.with(jwt().jwt(token -> token.subject("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841")).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+				.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneNumber\":\"123\"}"))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.fieldErrors.phoneNumber").value("Enter a valid Kenyan phone number."));
+	}
+
+	@Test
+	@DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
 	void registrationSetsHttpOnlyAuthCookieAndNeverReturnsJwtInJson() throws Exception {
 		Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
 			.andExpect(status().isOk())
@@ -129,6 +183,49 @@ class AuthControllerTest {
 			.anySatisfy(cookie -> assertThat(cookie).contains("SBS-REFRESH=").contains("Path=/api/auth"));
 
 		verify(authService).register(any(RegisterRequest.class));
+	}
+
+	@Test
+	@DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
+	void registrationKeepsCustomerSignedInWhenVerificationEmailDeliveryFails() throws Exception {
+		Cookie csrfCookie = mockMvc.perform(get("/api/auth/csrf"))
+			.andExpect(status().isOk())
+			.andReturn()
+			.getResponse()
+			.getCookie("XSRF-TOKEN");
+		assertThat(csrfCookie).isNotNull();
+
+		UserAccount account = mockAccount();
+		ResponseCookie authCookie = ResponseCookie.from("SBS-AUTH", "signed-test-token")
+			.httpOnly(true).path("/api").sameSite("Lax").maxAge(Duration.ofMinutes(30)).build();
+		var session = new AuthSessionService.SessionGrant(account, UUID.randomUUID(), "opaque-refresh-token",
+			java.time.Instant.now().plus(Duration.ofHours(12)), java.time.Instant.now().plus(Duration.ofMinutes(30)));
+		when(authService.register(any(RegisterRequest.class))).thenReturn(account);
+		doThrow(new EmailDeliveryException("The verification email could not be sent."))
+			.when(verificationService).issue(account);
+		when(authSessionService.create(account)).thenReturn(session);
+		when(jwtTokenService.getLifetime()).thenReturn(Duration.ofMinutes(30));
+		when(jwtTokenService.createToken(eq(account), any(java.time.Instant.class), any(UUID.class)))
+			.thenReturn("signed-test-token");
+		when(authCookieService.createAuthCookie(eq("signed-test-token"), any(Duration.class)))
+			.thenReturn(authCookie);
+		when(authCookieService.createRefreshCookie(eq("opaque-refresh-token"), any(Duration.class)))
+			.thenReturn(ResponseCookie.from("SBS-REFRESH", "opaque-refresh-token").httpOnly(true).path("/api/auth")
+				.sameSite("Lax").maxAge(Duration.ofHours(12)).build());
+
+		mockMvc.perform(post("/api/auth/register")
+				.cookie(csrfCookie)
+				.header("X-XSRF-TOKEN", csrfCookie.getValue())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"fullName":"Amina Customer","email":"amina@example.com","phoneNumber":"0712345678","password":"a-secure-password"}
+					"""))
+			.andExpect(status().isCreated())
+			.andExpect(jsonPath("$.verificationEmailSent").value(false))
+			.andExpect(jsonPath("$.emailVerified").value(false))
+			.andExpect(header().string("Set-Cookie", containsString("SBS-AUTH=signed-test-token")));
+
+		verify(authSessionService).create(account);
 	}
 
 	@Test

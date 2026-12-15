@@ -50,7 +50,7 @@ class ProductImageServiceTest {
 		MockMultipartFile file = new MockMultipartFile("file", "photo.jpg",
 				"image/jpeg", new byte[] { 1, 2, 3 });
 
-		when(productRepository.findById(productId)).thenReturn(java.util.Optional.of(product));
+		when(productRepository.findByIdForUpdate(productId)).thenReturn(java.util.Optional.of(product));
 		when(productImageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(productId))
 				.thenReturn(List.of());
 		when(imageStorage.store(any(), any(), any())).thenReturn(
@@ -72,7 +72,7 @@ class ProductImageServiceTest {
 		MockMultipartFile file = new MockMultipartFile("file", "photo.jpg",
 				"image/jpeg", new byte[] { 1, 2, 3 });
 
-		when(productRepository.findById(productId)).thenReturn(java.util.Optional.empty());
+		when(productRepository.findByIdForUpdate(productId)).thenReturn(java.util.Optional.empty());
 
 		ResponseStatusException ex = catchThrowableOfType(() ->
 				productImageService.uploadImage(productId, file, "Front view"), ResponseStatusException.class);
@@ -92,7 +92,7 @@ class ProductImageServiceTest {
 				newProductImage(product, "loc4", "alt4", 3),
 				newProductImage(product, "loc5", "alt5", 4));
 
-		when(productRepository.findById(productId)).thenReturn(java.util.Optional.of(product));
+		when(productRepository.findByIdForUpdate(productId)).thenReturn(java.util.Optional.of(product));
 		when(productImageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(productId))
 				.thenReturn(existing);
 
@@ -117,6 +117,7 @@ class ProductImageServiceTest {
 		image.setId(imageId);
 
 		when(productImageRepository.findById(imageId)).thenReturn(java.util.Optional.of(image));
+		when(productRepository.findByIdForUpdate(productId)).thenReturn(java.util.Optional.of(product));
 		when(productImageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(productId))
 				.thenReturn(List.of(image));
 
@@ -137,6 +138,7 @@ class ProductImageServiceTest {
 		ProductImage image = newProductImage(otherProduct, "loc", "alt", 0);
 		image.setId(imageId);
 
+		when(productRepository.findByIdForUpdate(productId)).thenReturn(java.util.Optional.of(product));
 		when(productImageRepository.findById(imageId)).thenReturn(java.util.Optional.of(image));
 
 		ResponseStatusException ex = catchThrowableOfType(() ->
@@ -158,6 +160,7 @@ class ProductImageServiceTest {
 
 		when(productImageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(productId))
 				.thenReturn(List.of(image1, image2));
+		when(productRepository.findByIdForUpdate(productId)).thenReturn(java.util.Optional.of(product));
 
 		productImageService.updateOrderAndPrimary(productId, List.of(imageId2, imageId1));
 

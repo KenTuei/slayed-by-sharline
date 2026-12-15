@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { ProductSummaryResponse } from '../../services/catalogue'
 import { ProductSummaryPrice } from '../storefront/ProductSummaryPrice'
-import { saveWishlistProduct, removeWishlistProduct } from '../../services/customer'
+import { useWishlist } from '../../contexts/wishlist-context'
 
 function formatKes(amount: number) {
   return new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', maximumFractionDigits: 2 }).format(amount)
@@ -10,15 +10,13 @@ function formatKes(amount: number) {
 
 export function CustomerProductCard({
   product,
-  initialWishlisted = false,
   onWishlistChanged,
 }: {
   product: ProductSummaryResponse
-  initialWishlisted?: boolean
   onWishlistChanged?: (productId: string, saved: boolean) => void
 }) {
-  const [wishlistedOverride, setWishlistedOverride] = useState<boolean | null>(null)
-  const wishlisted = wishlistedOverride ?? initialWishlisted
+  const { isCustomer, isLoading: wishlistLoading, savedProductIds, toggleProduct } = useWishlist()
+  const wishlisted = savedProductIds.has(product.id)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -26,9 +24,7 @@ export function CustomerProductCard({
     setBusy(true)
     setError('')
     try {
-      if (wishlisted) await removeWishlistProduct(product.id)
-      else await saveWishlistProduct(product.id)
-      setWishlistedOverride(!wishlisted)
+      await toggleProduct(product.id)
       onWishlistChanged?.(product.id, !wishlisted)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Wishlist could not be updated.')
@@ -43,7 +39,7 @@ export function CustomerProductCard({
         <Link to={`/products/${product.slug}`} aria-label={`View ${product.name}`} className="block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c6a77b]">
           {product.primaryImage ? <img src={product.primaryImage.location} alt={product.primaryImage.altText} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.035]" /> : <span className="grid h-full place-items-center p-4 text-center text-sm text-[#806b5b]">Product photography coming soon</span>}
         </Link>
-        <button type="button" disabled={busy} onClick={() => void toggleWishlist()} aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`} aria-pressed={wishlisted} className="absolute right-3 top-3 grid size-10 place-items-center rounded-full border border-[#e3d6c8] bg-[#fffdf9]/95 text-xl text-[#684c31] shadow-sm hover:bg-white disabled:opacity-50">{wishlisted ? '♥' : '♡'}</button>
+        {isCustomer && <button type="button" disabled={busy || wishlistLoading} onClick={() => void toggleWishlist()} aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`} aria-pressed={wishlisted} className="absolute right-3 top-3 grid size-10 place-items-center rounded-full border border-[#e3d6c8] bg-[#fffdf9]/95 text-xl text-[#684c31] shadow-sm hover:bg-white disabled:opacity-50">{wishlisted ? '♥' : '♡'}</button>}
       </div>
       <div className="pt-3">
         <p className="text-[0.62rem] font-semibold uppercase tracking-[0.17em] text-[#806b5b]">{product.category.name}</p>

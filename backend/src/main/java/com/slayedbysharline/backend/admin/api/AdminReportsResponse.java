@@ -3,6 +3,7 @@ package com.slayedbysharline.backend.admin.api;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 public record AdminReportsResponse(
 		PeriodSummary today,
@@ -54,6 +55,7 @@ public record AdminReportsResponse(
 	}
 
 	public record OperatorActivity(
+			UUID operatorId,
 			String operatorName,
 			long deliveredOrderCount) {
 	}

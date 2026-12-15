@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import { StatefulButton } from '../components/ui/StatefulButton'
@@ -10,6 +10,9 @@ import type { CustomerOrder, DeliveryDetails } from '../services/cart'
 import { CartApiError } from '../services/cart'
 import { requestEmailVerification } from '../services/auth'
 import { getCheckoutAccountRequirement } from './checkout-requirements'
+import { applySavedDeliveryAddress, checkoutFieldMaxLength } from './checkout-addresses'
+import { getAddresses } from '../services/customer'
+import type { CustomerAddress } from '../services/customer'
 
 const checkoutFields: Array<{
   key: keyof DeliveryDetails
@@ -42,7 +45,7 @@ export function CheckoutPage() {
   const [details, setDetails] = useState<DeliveryDetails>(restoredDetails ?? {
     customerName: user?.fullName ?? '',
     customerEmail: user?.email ?? '',
-    customerPhone: '',
+    customerPhone: user?.phoneNumber ?? '',
     streetAddress: '',
     areaEstate: '',
     buildingOrLandmark: '',
@@ -53,6 +56,33 @@ export function CheckoutPage() {
   const [verificationNotice,setVerificationNotice]=useState('')
   const [verificationBusy,setVerificationBusy]=useState(false)
   const [accountRequirement,setAccountRequirement]=useState<string|undefined>()
+  const [savedAddresses, setSavedAddresses] = useState<CustomerAddress[]>([])
+  const [selectedAddressId, setSelectedAddressId] = useState('')
+  const [addressLoadError, setAddressLoadError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    getAddresses().then((addresses) => {
+      if (!active) return
+      setSavedAddresses(addresses)
+      const preferred = addresses.find((address) => address.isDefault) ?? addresses[0]
+      if (preferred && !restoredDetails) {
+        setSelectedAddressId(preferred.id)
+        setDetails((current) => current.streetAddress || current.areaEstate || current.buildingOrLandmark
+          ? current
+          : applySavedDeliveryAddress(current, preferred))
+      }
+    }).catch((failure: unknown) => {
+      if (active) setAddressLoadError(failure instanceof Error ? failure.message : 'Saved addresses could not be loaded. You can enter your address manually.')
+    })
+    return () => { active = false }
+  }, [restoredDetails])
+
+  const selectSavedAddress = (addressId: string) => {
+    setSelectedAddressId(addressId)
+    const address = savedAddresses.find((item) => item.id === addressId)
+    if (address) setDetails((current) => applySavedDeliveryAddress(current, address))
+  }
 
   const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -160,6 +190,14 @@ export function CheckoutPage() {
               <h2 className="font-display text-2xl text-brown">
                 Contact and delivery details
               </h2>
+              {addressLoadError && <p role="status" className="text-xs text-mocha">{addressLoadError} You can enter your delivery details manually.</p>}
+              {savedAddresses.length > 0 && <div>
+                <label htmlFor="saved-address" className="text-sm font-medium text-brown">Use a saved address</label>
+                <select id="saved-address" value={selectedAddressId} onChange={(event) => selectSavedAddress(event.currentTarget.value)} className="mt-2 block w-full border border-sand/70 bg-white px-4 py-3 text-sm text-brown outline-none focus:border-mocha">
+                  <option value="">Enter delivery details manually</option>
+                  {savedAddresses.map((address) => <option key={address.id} value={address.id}>{address.label} · {address.areaEstate}</option>)}
+                </select>
+              </div>}
               {checkoutFields.map((field) => (
                 <div key={field.key}>
                   <label
@@ -174,17 +212,7 @@ export function CheckoutPage() {
                     type={field.type}
                     autoComplete={field.autocomplete}
                     required
-                    maxLength={
-                      field.key === 'customerEmail'
-                        ? 254
-                        : field.key === 'customerName'
-                          ? 150
-                          : field.key === 'areaEstate'
-                            ? 120
-                            : field.key === 'customerPhone'
-                              ? 30
-                              : 200
-                    }
+                    maxLength={checkoutFieldMaxLength[field.key]}
                     value={details[field.key]}
                     onChange={(event) =>
                       updateCheckoutFieldFromEvent(field.key, event, setDetails)

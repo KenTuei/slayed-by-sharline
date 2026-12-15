@@ -4,6 +4,7 @@ import { PageContainer } from '../components/common/PageContainer'
 import { useAuth } from '../hooks/useAuth'
 import { AuthApiError, type UserRole } from '../services/auth'
 import { GoogleIdentityButton } from '../components/auth/GoogleIdentityButton'
+import { getGoogleSignInDestination } from './google-signin-return'
 
 interface AuthPageProps {
   mode: 'login' | 'register'
@@ -74,7 +75,7 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [googleBusy,setGoogleBusy]=useState(false)
 
-  const handleGoogleCredential=useCallback(async(credential:string)=>{setGoogleBusy(true);setFormError('');try{const authenticated=await googleLogin(credential);navigate(authenticated.phoneNumber?'/account': '/account/complete-profile',{replace:true})}catch(error:unknown){setFormError(error instanceof Error?error.message:'Google sign-in could not be completed.')}finally{setGoogleBusy(false)}},[googleLogin,navigate])
+  const handleGoogleCredential=useCallback(async(credential:string)=>{setGoogleBusy(true);setFormError('');try{const authenticated=await googleLogin(credential);const destination=getGoogleSignInDestination(Boolean(authenticated.phoneNumber),location.state);navigate(destination.path,{replace:true,state:destination.state})}catch(error:unknown){setFormError(error instanceof Error?error.message:'Google sign-in could not be completed.')}finally{setGoogleBusy(false)}},[googleLogin,location.state,navigate])
   const handleGoogleError=useCallback((message:string)=>setFormError(message),[])
 
   if (user && !isLoading) {

@@ -3,6 +3,9 @@ package com.slayedbysharline.backend.operations.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -20,11 +23,36 @@ import com.slayedbysharline.backend.catalogue.domain.ProductVariant;
 import com.slayedbysharline.backend.catalogue.persistence.ProductRepository;
 import com.slayedbysharline.backend.catalogue.persistence.ProductVariantRepository;
 import com.slayedbysharline.backend.operations.domain.OperationsOffer;
+import com.slayedbysharline.backend.operations.api.OperationsOfferRequest;
 import com.slayedbysharline.backend.operations.persistence.OperationsOfferEventRepository;
 import com.slayedbysharline.backend.operations.persistence.OperationsOfferRepository;
 
 class OperationsOfferServiceTest {
 	private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
+
+	@Test
+	void overlappingOfferIsCheckedAfterLockingItsProduct() {
+		var offers = mock(OperationsOfferRepository.class);
+		var products = mock(ProductRepository.class);
+		var variants = mock(ProductVariantRepository.class);
+		var product = variant("locking", "1250.00").getProduct();
+		var productId = product.getId();
+		var existing = new OperationsOffer("Existing", "PERCENT", new BigDecimal("10.00"),
+			product, null, NOW.minusSeconds(60), NOW.plusSeconds(600), null);
+		when(products.findByIdForUpdate(productId)).thenReturn(java.util.Optional.of(product));
+		when(offers.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(existing));
+		var service = new OperationsOfferService(offers, products, variants,
+			mock(UserAccountRepository.class), mock(OperationsOfferEventRepository.class));
+		var request = new OperationsOfferRequest("Concurrent offer", "PERCENT",
+			new BigDecimal("5.00"), productId, null, NOW, NOW.plusSeconds(300));
+
+		assertThatThrownBy(() -> service.create(UUID.randomUUID(), request))
+			.isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+			.hasMessageContaining("overlaps this period");
+
+		verify(products).findByIdForUpdate(productId);
+		verify(offers, never()).save(org.mockito.ArgumentMatchers.any());
+	}
 
 	@Test
 	void quotesActiveScheduledInactiveAndExpiredOffersFromServerTime() {

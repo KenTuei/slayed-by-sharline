@@ -13,6 +13,7 @@ import com.slayedbysharline.backend.auth.domain.*;
 import com.slayedbysharline.backend.auth.persistence.*;
 
 class GoogleIdentityServiceTest {
+ @Test void acceptsOnlyGoogleIssuerFormsConsistently(){assertTrue(GoogleIdentityService.isAllowedGoogleIssuer("https://accounts.google.com"));assertTrue(GoogleIdentityService.isAllowedGoogleIssuer("accounts.google.com"));assertFalse(GoogleIdentityService.isAllowedGoogleIssuer("https://accounts.google.com.attacker.test"));assertFalse(GoogleIdentityService.isAllowedGoogleIssuer(null));}
  private UserAccountRepository accounts; private ExternalIdentityRepository identities; private PasswordEncoder passwords; private JwtDecoder decoder; private GoogleIdentityService service;
  @BeforeEach void setup(){accounts=mock(UserAccountRepository.class);identities=mock(ExternalIdentityRepository.class);passwords=mock(PasswordEncoder.class);decoder=mock(JwtDecoder.class);service=new GoogleIdentityService("client-id",accounts,identities,passwords,decoder);when(passwords.encode(anyString())).thenReturn("random-password-hash");}
  private Jwt token(String subject,String email,boolean verified,String audience,Instant expiry){return Jwt.withTokenValue("signed").header("alg","RS256").issuer("https://accounts.google.com").subject(subject).audience(List.of(audience)).expiresAt(expiry).issuedAt(Instant.now().minusSeconds(10)).claim("email",email).claim("email_verified",verified).claim("name","Google Customer").build();}

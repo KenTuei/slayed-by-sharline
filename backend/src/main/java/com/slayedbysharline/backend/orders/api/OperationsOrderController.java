@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,7 +18,6 @@ import com.slayedbysharline.backend.orders.api.OrderPaymentSummaryResponse;
 import com.slayedbysharline.backend.orders.api.RecordManualPaymentRequest;
 import com.slayedbysharline.backend.orders.service.OperationsOrderService;
 import com.slayedbysharline.backend.orders.service.OrderPaymentService;
-import com.slayedbysharline.backend.admin.api.AdminDeliveryFeeRequest;
 
 @RestController
 @RequestMapping("/api/operations/orders")
@@ -50,15 +48,6 @@ public class OperationsOrderController {
 			request.status(),
 			UUID.fromString(jwt.getSubject()));
 	}
-	@PutMapping("/{orderReference}/delivery-fee")
-	public OrderResponse setDeliveryFee(
-		        @PathVariable String orderReference,
-				@Valid @RequestBody AdminDeliveryFeeRequest request) {
-			return operationsOrderService.setDeliveryFee(
-				orderReference,
-				request.deliveryFeeKes());
-	}
-
 	@GetMapping("/{orderReference}/payments")
 	public OrderPaymentSummaryResponse getPaymentSummary(
 			@PathVariable String orderReference) {
