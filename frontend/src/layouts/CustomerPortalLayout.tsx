@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { SignOutButton } from '../components/auth/SignOutButton'
 import { useAuth } from '../hooks/useAuth'
+import { DashboardWaveBackdrop } from '../components/common/DashboardWaveBackdrop'
 
 const groups = [
   { title: 'MY SHOP', items: [
@@ -81,7 +82,10 @@ export function CustomerPortalLayout() {
             </div>)}
           </nav>
         </aside>
-        <main id="customer-main" className="min-w-0 px-2 sm:px-5 lg:px-8"><Outlet /></main>
+        <main id="customer-main" className="relative isolate min-w-0 px-2 sm:px-5 lg:px-8">
+          <DashboardWaveBackdrop />
+          <div className="relative z-10"><Outlet /></div>
+        </main>
       </div>
     </div>
   )
