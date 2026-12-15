@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { SignOutButton } from '../components/auth/SignOutButton'
+import { DashboardWaveBackdrop } from '../components/common/DashboardWaveBackdrop'
 
 interface DashboardLayoutProps {
   title: string
@@ -120,8 +121,9 @@ export function DashboardLayout({
             </NavLink>
           ))}
         </motion.nav>
-        <main id="main-content" className={`min-w-0 px-2 sm:px-4 ${isAdminTheme ? 'admin-workspace' : ''}`}>
-          <Outlet />
+        <main id="main-content" className={`relative isolate min-w-0 px-2 sm:px-4 ${isAdminTheme ? 'admin-workspace' : ''}`}>
+          <DashboardWaveBackdrop />
+          <div className="relative z-10"><Outlet /></div>
         </main>
       </div>
     </div>
@@ -228,7 +230,10 @@ function AdminWorkspaceShell({
             <SignOutButton />
           </div>
         </header>
-        <main id="main-content" className="admin-workspace min-w-0 px-2 sm:px-4 xl:px-6"><Outlet /></main>
+        <main id="main-content" className="admin-workspace relative isolate min-w-0 px-2 sm:px-4 xl:px-6">
+          <DashboardWaveBackdrop />
+          <div className="relative z-10"><Outlet /></div>
+        </main>
       </div>
     </div>
   )
