@@ -123,6 +123,7 @@ public class AdminReportsService {
 				monthWindow.end())
 				.stream()
 				.map(operator -> new AdminReportsResponse.OperatorActivity(
+					operator.operatorId(),
 					operator.operatorName(),
 					operator.deliveredOrderCount()))
 				.toList());

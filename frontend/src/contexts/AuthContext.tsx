@@ -14,17 +14,22 @@ import {
   AUTH_ACTIVITY_EVENTS,
   SESSION_IDLE_TIMEOUT_MS,
   SESSION_RENEWAL_INTERVAL_MS,
+  canAttemptSessionRenewal,
   SESSION_WARNING_WINDOW_MS,
   shouldRenewForActivity,
 } from './auth-session-policy'
+
+type WarningKind = 'idle' | 'absolute' | 'expired' | 'renewal-failure'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [initializationError, setInitializationError] = useState<string | null>(null)
   const [sessionWarning, setSessionWarning] = useState<string | null>(null)
+  const [warningKind, setWarningKind] = useState<WarningKind | null>(null)
   const lastActivity = useRef(0)
   const lastRenewal = useRef(0)
+  const lastRenewalAttempt = useRef(0)
   const renewalInFlight = useRef<Promise<void> | null>(null)
   const sessionEndHandled = useRef(false)
 
@@ -37,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (current) {
         lastActivity.current = Date.now()
         lastRenewal.current = Date.now()
+        lastRenewalAttempt.current = 0
         sessionEndHandled.current = false
       }
     } catch (error: unknown) {
@@ -54,9 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applyUser = (authenticatedUser: AuthUser) => {
     setUser(authenticatedUser)
     setInitializationError(null)
+    setWarningKind(null)
     setSessionWarning(null)
     lastActivity.current = Date.now()
     lastRenewal.current = Date.now()
+    lastRenewalAttempt.current = 0
     sessionEndHandled.current = false
   }
 
@@ -88,19 +96,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try { await logoutRequest() } finally {
       setUser(null)
       setInitializationError(null)
+      setWarningKind(null)
       setSessionWarning(null)
       sessionEndHandled.current = true
     }
   }
 
-  const renew = useCallback(async () => {
+  const renew = useCallback(async (force = false) => {
     if (renewalInFlight.current) return renewalInFlight.current
+    const attemptTime = Date.now()
+    if (!canAttemptSessionRenewal(attemptTime, lastRenewalAttempt.current, force)) return
+    lastRenewalAttempt.current = attemptTime
     const task = (async () => {
       try {
         const renewed = await renewAuthSession()
         if (!renewed) {
           sessionEndHandled.current = true
           setUser(null)
+          setWarningKind('expired')
           setSessionWarning('Your session expired. Please sign in again.')
           return
         }
@@ -110,8 +123,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           sessionIdleExpiresAt: renewed.idleExpiry,
         } : current)
         lastRenewal.current = Date.now()
+        setWarningKind(null)
         setSessionWarning(null)
       } catch (error: unknown) {
+        setWarningKind('renewal-failure')
         setSessionWarning(error instanceof Error
           ? 'We could not renew your sign-in because the server is temporarily unavailable. Your work is still here; retry when your connection returns.'
           : 'We could not renew your sign-in. Please retry.')
@@ -129,7 +144,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const markActivity = () => {
       lastActivity.current = Date.now()
       if (Date.now() - lastRenewal.current >= SESSION_RENEWAL_INTERVAL_MS) void renew()
-      setSessionWarning(null)
+      if (warningKind === 'idle') {
+        setWarningKind(null)
+        setSessionWarning(null)
+      }
     }
     const interval = window.setInterval(() => {
       const now = Date.now()
@@ -152,11 +170,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         sessionEndHandled.current = true
         void logoutRequest().catch(() => undefined)
         setUser(null)
+        setWarningKind('expired')
         setSessionWarning('Your session expired. Please sign in again.')
       } else if (remaining <= SESSION_WARNING_WINDOW_MS) {
-        setSessionWarning(Number.isFinite(absoluteExpiry) && absoluteExpiry <= idleExpiry
-          ? 'Your 12-hour session limit is approaching. Save your work and sign in again to continue.'
-          : 'Your session will end after inactivity in about five minutes. Continue working to stay signed in.')
+        if (warningKind !== 'renewal-failure') {
+          const isAbsoluteWarning = Number.isFinite(absoluteExpiry) && absoluteExpiry <= idleExpiry
+          setWarningKind(isAbsoluteWarning ? 'absolute' : 'idle')
+          setSessionWarning(isAbsoluteWarning
+            ? 'Your 12-hour session limit is approaching. Save your work and sign in again to continue.'
+            : 'Your session will end after inactivity in about five minutes. Continue working to stay signed in.')
+        }
       }
     }, 30_000)
 
@@ -170,7 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('sbs-user-activity', markActivity)
       document.removeEventListener('visibilitychange', markActivity)
     }
-  }, [user, renew])
+  }, [user, renew, warningKind])
 
   return (
     <AuthContext.Provider value={{
@@ -178,10 +201,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sessionWarning, renewSessionNow: renew, login, register, googleLogin,
       completePhone, logout,
     }}>
-      {sessionWarning && user && (
+      {sessionWarning && (
         <div role="status" className="fixed inset-x-0 top-0 z-[100] flex items-center justify-center gap-3 bg-[#38271f] px-4 py-2 text-center text-sm text-[#f5efe5] shadow-lg">
           <span>{sessionWarning}</span>
-          {sessionWarning.includes('five minutes') && <button type="button" onClick={() => { lastActivity.current = Date.now(); void renew() }} className="rounded-full border border-[#c6a77b] px-3 py-1 font-semibold text-[#f5efe5]">Stay signed in</button>}
+          {warningKind === 'idle' && <button type="button" onClick={() => { lastActivity.current = Date.now(); void renew(true) }} className="rounded-full border border-[#c6a77b] px-3 py-1 font-semibold text-[#f5efe5]">Stay signed in</button>}
         </div>
       )}
       {children}

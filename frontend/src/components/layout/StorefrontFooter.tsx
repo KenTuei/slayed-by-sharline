@@ -46,9 +46,9 @@ export function StorefrontFooter() {
             Customer Care
           </h2>
           <Link className="text-[#D4C5B5] transition-colors hover:text-[#C6A77B] focus-visible:outline-[#C6A77B] motion-reduce:transition-none" to="/contact">Contact Us</Link>
-          <Link className="text-[#D4C5B5] transition-colors hover:text-[#C6A77B] focus-visible:outline-[#C6A77B] motion-reduce:transition-none" to="/delivery">Delivery Information</Link>
+          <Link className="text-[#D4C5B5] transition-colors hover:text-[#C6A77B] focus-visible:outline-[#C6A77B] motion-reduce:transition-none" to="/policies#delivery">Delivery Information</Link>
           <Link className="text-[#D4C5B5] transition-colors hover:text-[#C6A77B] focus-visible:outline-[#C6A77B] motion-reduce:transition-none" to="/personal-orders">Personal Orders</Link>
-          <Link className="text-[#D4C5B5] transition-colors hover:text-[#C6A77B] focus-visible:outline-[#C6A77B] motion-reduce:transition-none" to="/returns">Returns &amp; Exchanges</Link>
+          <Link className="text-[#D4C5B5] transition-colors hover:text-[#C6A77B] focus-visible:outline-[#C6A77B] motion-reduce:transition-none" to="/policies#returns">Returns &amp; Exchanges</Link>
           <Link className="text-[#D4C5B5] transition-colors hover:text-[#C6A77B] focus-visible:outline-[#C6A77B] motion-reduce:transition-none" to="/policies">Policies</Link>
         </nav>
       </div>

@@ -41,7 +41,7 @@ class JwtConfigurationTest {
 			userAccountRepository,
 			authSessionRepository);
 		UserAccount account = mock(UserAccount.class);
-		UUID accountId = UUID.fromString("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841");
+		UUID accountId = new UUID(0L, 1L);
 		when(account.getId()).thenReturn(accountId);
 		when(account.getFullName()).thenReturn("Amina Customer");
 		when(account.getEmail()).thenReturn("amina@example.com");

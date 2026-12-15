@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { PageContainer } from '../components/common/PageContainer'
 import { useAuth } from '../hooks/useAuth'
 import { useCart } from '../hooks/useCart'
+import { parseQuantityInput } from './quantity-input'
 
 function formatKes(amount: number) {
   return new Intl.NumberFormat('en-KE', {
@@ -18,6 +19,20 @@ export function CartPage() {
   const { user } = useAuth()
   const [busyVariant, setBusyVariant] = useState<string | null>(null)
   const [actionError, setActionError] = useState('')
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<string, string>>({})
+
+  const commitQuantityDraft = (variantId: string, currentQuantity: number) => {
+    const draft = quantityDrafts[variantId] ?? String(currentQuantity)
+    const quantity = parseQuantityInput(draft)
+    setQuantityDrafts((current) => {
+      const next = { ...current }
+      delete next[variantId]
+      return next
+    })
+    if (quantity !== null && quantity !== currentQuantity) {
+      void updateQuantity(variantId, quantity)
+    }
+  }
 
   const updateQuantity = async (variantId: string, quantity: number) => {
     setBusyVariant(variantId)
@@ -163,12 +178,17 @@ export function CartPage() {
                         type="number"
                         min={1}
                         max={99}
-                        value={item.quantity}
+                        value={quantityDrafts[item.variantId] ?? String(item.quantity)}
                         disabled={busyVariant === item.variantId}
                         onChange={(event) => {
-                          const quantity = Number(event.currentTarget.value)
-                          if (Number.isInteger(quantity) && quantity >= 1 && quantity <= 99) {
-                            void updateQuantity(item.variantId, quantity)
+                          const value = event.currentTarget.value
+                          setQuantityDrafts((current) => ({ ...current, [item.variantId]: value }))
+                        }}
+                        onBlur={() => commitQuantityDraft(item.variantId, item.quantity)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault()
+                            event.currentTarget.blur()
                           }
                         }}
                         className="w-16 border border-sand/70 bg-white px-2 py-1.5 text-center text-sm"

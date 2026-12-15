@@ -336,10 +336,11 @@ Implement:
 - Secure payment callback verification.
 
 Authentication/account implementation notes:
-- Public registration creates `CUSTOMER` accounts only; roles are never accepted from the registration request.
-- `GET /api/auth/csrf`, `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` and `POST /api/auth/logout` are implemented.
-- `SBS-AUTH` is HttpOnly, SameSite Lax, scoped to `/api`, and Secure in the `prod` Spring profile. Tokens expire after 30 minutes by default.
-- CSRF protection covers all unsafe API methods, including Personal Orders submissions. The frontend fetches the CSRF token before POST requests.
+- Public registration requires full name, email, a valid Kenyan phone number and a password; it creates `CUSTOMER` accounts only and does not accept roles. New accounts remain email-unverified until a single-use, expiring verification token is confirmed. Existing accounts are not automatically verified.
+- Login accepts an email or Kenyan phone number as `identifier`; staff continue using email. Google Sign-In validates the ID token on the backend and does not silently link an existing account by matching email.
+- Customers may browse before email verification, but order placement requires persisted email verification and a valid Kenyan phone number.
+- `SBS-AUTH` is HttpOnly and scoped to `/api`; `SBS-REFRESH` is HttpOnly and scoped to `/api/auth`. Production defaults to Secure and SameSite None for the deployed cross-origin storefront/API; local development defaults to SameSite Lax. Persisted sessions renew after activity with a 30-minute idle limit and a 12-hour absolute limit.
+- CSRF protection covers unsafe API methods, including Personal Orders submissions. The frontend fetches the CSRF token before unsafe requests.
 - Passwords use Spring Security's PBKDF2 encoder. Public registration requires at least 12 characters.
 - An initial ADMIN can be provisioned once through `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD`. The bootstrap refuses to promote an existing non-admin account. Remove the bootstrap credentials after creating the account.
 - Configure `JWT_SECRET` as a Base64-encoded random key of at least 32 bytes. Keep it in ignored local configuration or the deployment secret manager; never commit it.
@@ -488,7 +489,7 @@ Backend:
 - The catalogue schema and four launch categories are managed by Flyway. Public read APIs provide categories, paginated product listings, product details and curated combinations.
 - Public product-list APIs support search, sorting, pagination, and category, size, colour, price and availability filters. Controller and service tests cover request forwarding and invalid filter/sort inputs.
 - Flyway migrations V3-V5 create normalized customer accounts, persisted customer carts and orders, and idempotent guest-cart merge records without modifying the earlier catalogue migrations.
-- Authentication, customer-only registration, JWT cookie handling, CSRF, initial admin provisioning and role-based API access are implemented. PostgreSQL integration coverage exercises registration, sign-in, `/me`, logout, and CSRF-protected Personal Orders submissions.
+- Authentication includes customer registration with Kenyan phone and email verification, email-or-phone customer login, Google Sign-In with explicit account linking, HttpOnly access/refresh cookies, CSRF, persisted activity-based sessions, initial admin provisioning and role-based API access. PostgreSQL integration coverage exercises registration, sign-in, `/me`, logout, password/session revocation, and CSRF-protected requests.
 - Signed-in customers, admins and Operations staff can change their passwords after confirming their current password. Auth-versioned JWT validation revokes older sessions, and a fresh cookie keeps the active session signed in.
 - Flyway V7 adds JWT auth-version tracking, V8 adds Personal Orders review state, and V9 adds variant acquisition costs plus order-item cost snapshots. Historical order items have no cost snapshot and must not be used to calculate gross profit.
 - Customer carts persist per account. Guest carts persist in browser storage with variant IDs and quantities only; the backend supplies current prices and availability, then merges a guest cart into the signed-in customer cart once.

@@ -44,7 +44,7 @@ public class AuthService {
 			throw new EmailAlreadyRegisteredException();
 		}
 		String phone = normalizeKenyanPhone(request.phoneNumber());
-		if (userAccountRepository.existsByPhoneNumber(phone)) throw new IllegalArgumentException("This phone number is already registered.");
+		if (userAccountRepository.existsByPhoneNumber(phone)) throw new PhoneNumberException(HttpStatus.CONFLICT, "This phone number is already registered.");
 
 		UserAccount account = new UserAccount(
 			request.fullName().trim(),
@@ -56,7 +56,7 @@ public class AuthService {
 			return userAccountRepository.saveAndFlush(account);
 		}
 		catch (DataIntegrityViolationException exception) {
-			if (isPhoneUniqueViolation(exception)) throw new IllegalArgumentException("This phone number is already registered.");
+			if (isPhoneUniqueViolation(exception)) throw new PhoneNumberException(HttpStatus.CONFLICT, "This phone number is already registered.");
 			if (isEmailUniqueViolation(exception)) {
 				throw new EmailAlreadyRegisteredException();
 			}
@@ -74,7 +74,7 @@ public class AuthService {
 		if (digits.matches("01[0-9]{8}")) return "+254" + digits.substring(1);
 		if (digits.matches("254[17][0-9]{8}")) return "+" + digits;
 		if (digits.matches("\\+254[17][0-9]{8}")) return digits;
-		throw new IllegalArgumentException("Enter a valid Kenyan mobile number.");
+		throw new PhoneNumberException(HttpStatus.BAD_REQUEST, "Enter a valid Kenyan mobile number.");
 	}
 
 	@Transactional(readOnly = true)

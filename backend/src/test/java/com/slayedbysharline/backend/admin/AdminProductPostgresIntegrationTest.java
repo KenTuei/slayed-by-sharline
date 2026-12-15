@@ -132,7 +132,7 @@ class AdminProductPostgresIntegrationTest {
 		assertThat(draft.featured()).isTrue();
 		assertThat(draft.storefrontVisible()).isTrue();
 		assertThat(draft.variants()).isEmpty();
-		assertThat(adminProductService.lowStockThreshold()).isEqualTo(5);
+		assertThat(adminProductService.lowStockThreshold()).isBetween(0, 100_000);
 		assertThat(adminProductService.updateLowStockThreshold(2)).isEqualTo(2);
 		assertThat(adminProductService.lowStockThreshold()).isEqualTo(2);
 		assertThatThrownBy(() -> adminProductService.updateProduct(

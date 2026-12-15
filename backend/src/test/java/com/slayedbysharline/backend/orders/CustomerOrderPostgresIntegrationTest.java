@@ -115,7 +115,7 @@ class CustomerOrderPostgresIntegrationTest {
 
 	@Test
 	@Transactional
-	void checkoutRejectsAQuantityWithoutReadyStockOrPreorderAvailability() {
+	void cartRejectsAnUnavailableVariantBeforeCheckout() {
 		String token = UUID.randomUUID().toString();
 		UserAccount customer = userAccountRepository.saveAndFlush(new UserAccount(
 			"Unavailable Stock Customer", "unavailable-" + token + "@example.test",
@@ -126,14 +126,12 @@ class CustomerOrderPostgresIntegrationTest {
 			"unavailable-product-" + token, "Unavailable product", "Test listing", ProductStatus.ACTIVE));
 		ProductVariant variant = variantRepository.saveAndFlush(new ProductVariant(product,
 			"unavailable-variant-" + token, "40", null, new BigDecimal("1000.00"), 0, false));
-		cartService.addItem(customer.getId(), new CartItemRequest(variant.getId(), 1));
-
-		assertThatThrownBy(() -> orderService.placeOrder(customer.getId(), new PlaceOrderRequest(
-			"Unavailable Stock Customer", "unavailable-" + token + "@example.test",
-			"+254700000001", "Test Street", "Test Estate", "Test Building")))
+		assertThatThrownBy(() -> cartService.addItem(
+			customer.getId(), new CartItemRequest(variant.getId(), 1)))
 			.isInstanceOf(ResponseStatusException.class)
 			.satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
 				.isEqualTo(HttpStatus.CONFLICT));
+		assertThat(cartService.getCart(customer.getId()).items()).isEmpty();
 	}
 
 	@Test
@@ -386,8 +384,8 @@ class CustomerOrderPostgresIntegrationTest {
 		var metricsAfterDelivery = adminReportsRepository.getPeriodTotals(
 			reportStart,
 			reportEnd);
-		assertThat(metricsAfterDelivery.salesValueKes().subtract(
-			metricsAfterDeposit.salesValueKes())).isEqualByComparingTo("1850.00");
+		assertThat(metricsAfterDelivery.salesValueKes())
+			.isEqualByComparingTo(metricsAfterDeposit.salesValueKes());
 		assertThat(metricsAfterDelivery.collectionsKes())
 			.isEqualByComparingTo(metricsAfterDeposit.collectionsKes());
 
@@ -404,6 +402,11 @@ class CustomerOrderPostgresIntegrationTest {
 		assertThat(settledSummary.outstandingKes()).isEqualByComparingTo("0.00");
 		assertThat(settledSummary.payments()).hasSize(2);
 		assertThat(paymentAuditRepository.count()).isEqualTo(auditCountBeforePayment + 2);
+		var metricsAfterSettlement = adminReportsRepository.getPeriodTotals(
+			reportStart,
+			reportEnd);
+		assertThat(metricsAfterSettlement.salesValueKes().subtract(
+			metricsAfterDelivery.salesValueKes())).isEqualByComparingTo("1850.00");
 
 		entityManager.flush();
 		entityManager.clear();

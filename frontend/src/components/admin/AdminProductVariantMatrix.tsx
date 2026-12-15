@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { AdminProduct, AdminProductVariantFields } from '../../services/admin'
 import { EU_SHOE_SIZES, isFootwearCategory } from '../../pages/admin-product-management'
-import { previewVariantSku, uniqueValues, valueKey, variantRows } from './admin-product-variant-matrix-model'
+import { hasUnreasonedStockChanges, previewVariantSku, uniqueValues, valueKey, variantRows } from './admin-product-variant-matrix-model'
 
 export interface BulkVariantDraft extends AdminProductVariantFields {
   id: string | null
@@ -58,6 +58,8 @@ export function AdminProductVariantMatrix({
       stockAdjustmentReason: stockReason.trim() || null,
     }]
   }), [rows, overrides, basePrice, baseUnitCost, stockReason])
+  const stockReasonRequired = hasUnreasonedStockChanges(product?.variants ?? [], drafts)
+  const missingStockReason = stockReasonRequired && !stockReason.trim()
 
   useEffect(() => {
     onDraftChange?.(drafts)
@@ -112,8 +114,9 @@ export function AdminProductVariantMatrix({
         </label>
         <label className="grid gap-1.5 text-sm font-medium text-brown">
           Reason for stock changes
-          <input maxLength={300} value={stockReason} onChange={(event) => setStockReason(event.target.value)} placeholder="e.g. opening stock, supplier delivery, stock count" className="min-h-11 border border-sand bg-white px-3" />
+          <input maxLength={300} value={stockReason} onChange={(event) => setStockReason(event.target.value)} placeholder="e.g. opening stock, supplier delivery, stock count" aria-invalid={missingStockReason || undefined} aria-describedby={missingStockReason ? 'stock-adjustment-reason-error' : undefined} className="min-h-11 border border-sand bg-white px-3" />
         </label>
+        {missingStockReason && <p id="stock-adjustment-reason-error" role="alert" className="md:col-span-2 text-sm text-red-800">Enter a reason for the stock quantity changes before saving.</p>}
       </div>
 
       {footwear && sizes.length === 0 ? <p className="mt-5 border border-sand/60 bg-beige/30 p-4 text-sm text-mocha">Select one or more shoe sizes to create size and colour combinations.</p> : rows.length === 0 ? <p className="mt-5 border border-sand/60 bg-beige/30 p-4 text-sm text-mocha">Add a colour or choose a size to build the matrix.</p> : <div className="mt-5 overflow-x-auto rounded-xl border border-sand/60">
@@ -141,7 +144,7 @@ export function AdminProductVariantMatrix({
       </div>}
 
       {onSave ? <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button type="button" disabled={isSaving || drafts.some((row) => !Number.isFinite(row.priceKes) || row.priceKes <= 0 || !Number.isInteger(row.stockOnHand) || row.stockOnHand < 0)} onClick={() => void onSave(drafts)} className="min-h-11 rounded-lg bg-[#38271f] px-5 text-sm font-semibold text-[#f5efe5] hover:bg-[#554034] disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? 'Saving matrix…' : 'Save all variants and stock'}</button>
+        <button type="button" disabled={isSaving || missingStockReason || drafts.some((row) => !Number.isFinite(row.priceKes) || row.priceKes <= 0 || !Number.isInteger(row.stockOnHand) || row.stockOnHand < 0)} onClick={() => void onSave(drafts)} className="min-h-11 rounded-lg bg-[#38271f] px-5 text-sm font-semibold text-[#f5efe5] hover:bg-[#554034] disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? 'Saving matrix…' : 'Save all variants and stock'}</button>
         <span className="text-xs text-mocha">Omitted existing options are marked unavailable and retained for order history.</span>
       </div> : <p className="mt-5 border-l-2 border-[#c6a77b] pl-3 text-sm text-mocha">{drafts.length} selected combinations will be saved with this product.</p>}
     </section>

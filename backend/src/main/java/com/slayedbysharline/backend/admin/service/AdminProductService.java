@@ -9,10 +9,12 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.time.Instant;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.slayedbysharline.backend.admin.api.AdminProductRequest;
 import com.slayedbysharline.backend.admin.api.AdminProductResponse;
@@ -42,10 +44,15 @@ import com.slayedbysharline.backend.catalogue.persistence.ProductVariantReposito
 import com.slayedbysharline.backend.catalogue.storage.ImageStorageService;
 import com.slayedbysharline.backend.auth.domain.UserAccount;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
+import com.slayedbysharline.backend.operations.domain.OperationsPriceChange;
+import com.slayedbysharline.backend.operations.persistence.OperationsPriceChangeRepository;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AdminProductService {
+	@Autowired(required = false)
+	private com.slayedbysharline.backend.operations.service.OperationsOfferService offerService;
+
 	private static final Set<String> EU_SHOE_SIZE_LABELS = Set.of(
 		"36", "37", "38", "39", "40", "41", "42", "43", "44", "45");
 
@@ -57,6 +64,7 @@ public class AdminProductService {
 	private final InventoryAdjustmentRepository inventoryAdjustmentRepository;
 	private final UserAccountRepository userAccountRepository;
 	private final CatalogueInventorySettingsRepository inventorySettingsRepository;
+	private final OperationsPriceChangeRepository priceChangeRepository;
 
 	public AdminProductService(
 			ProductCategoryRepository categoryRepository,
@@ -66,7 +74,8 @@ public class AdminProductService {
 			ImageStorageService imageStorage,
 			InventoryAdjustmentRepository inventoryAdjustmentRepository,
 			UserAccountRepository userAccountRepository,
-			CatalogueInventorySettingsRepository inventorySettingsRepository) {
+			CatalogueInventorySettingsRepository inventorySettingsRepository,
+			OperationsPriceChangeRepository priceChangeRepository) {
 		this.categoryRepository = categoryRepository;
 		this.productRepository = productRepository;
 		this.variantRepository = variantRepository;
@@ -75,6 +84,7 @@ public class AdminProductService {
 		this.inventoryAdjustmentRepository = inventoryAdjustmentRepository;
 		this.userAccountRepository = userAccountRepository;
 		this.inventorySettingsRepository = inventorySettingsRepository;
+		this.priceChangeRepository = priceChangeRepository;
 	}
 
 	@Transactional(readOnly = true)
@@ -206,6 +216,7 @@ public class AdminProductService {
 			}
 
 			int previousStock = variant.getStockOnHand();
+			recordPriceChange(variant, request.priceKes(), actorId);
 			if (previousStock != request.stockOnHand()) {
 				if (request.stockAdjustmentReason() == null || request.stockAdjustmentReason().isBlank()) {
 					throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -374,6 +385,7 @@ public class AdminProductService {
 			throw conflict("An active product must have at least one active option.");
 		}
 		int previousStock = variant.getStockOnHand();
+		recordPriceChange(variant, request.priceKes(), actorId);
 		if (previousStock != request.stockOnHand()) {
 			if (request.stockAdjustmentReason() == null || request.stockAdjustmentReason().isBlank()) {
 				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -402,19 +414,45 @@ public class AdminProductService {
 		List<ProductVariant> variants = variantRepository.findAllByProduct_IdAndActiveTrueOrderBySkuAsc(product.getId());
 		List<ProductImage> images = imageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(product.getId())
 			.stream().filter(image -> !image.getAltText().startsWith(ProductImage.LEGACY_PLACEHOLDER_ALT_PREFIX)).toList();
-		BigDecimal lowestPrice = variants.stream().map(ProductVariant::getPriceKes)
-			.min(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+		var quotes = previewPriceQuotes(variants);
+		var productQuotes = variants.stream().map(variant -> quotes.get(variant.getId())).toList();
+		var startingQuote = productQuotes.stream()
+			.min(java.util.Comparator.comparing(
+				com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::sellingPriceKes))
+			.orElse(new com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote(
+				BigDecimal.ZERO, BigDecimal.ZERO, false, null));
+		var promotionalQuote = productQuotes.stream()
+			.filter(com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::onOffer)
+			.min(java.util.Comparator.comparing(
+				com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::sellingPriceKes))
+			.orElse(null);
 		ProductSummaryResponse summary = new ProductSummaryResponse(
 			product.getId(), product.getSlug(), product.getName(), product.getShortDescription(),
-			toCategory(product.getCategory()), lowestPrice,
+			toCategory(product.getCategory()), startingQuote.sellingPriceKes(),
 			images.stream().findFirst().map(this::toImageResponse).orElse(null),
 			variants.stream().anyMatch(v -> v.getStockOnHand() > 0),
 			variants.stream().anyMatch(ProductVariant::isPreorderEnabled),
-			product.isNewArrival(), product.isFeatured());
+			product.isNewArrival(), product.isFeatured(), startingQuote.originalPriceKes(),
+			startingQuote.onOffer(), productQuotes.stream()
+				.anyMatch(com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::onOffer),
+			productQuotes.stream()
+				.map(com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote::revalidateAfterMs)
+				.filter(Objects::nonNull).min(Long::compareTo).orElse(null),
+			promotionalQuote == null ? null : promotionalQuote.sellingPriceKes(),
+			promotionalQuote == null ? null : promotionalQuote.originalPriceKes());
 		return new ProductDetailResponse(summary, product.getDescription(), product.getMaterial(),
 			product.getProductColour(), product.getDesign(), product.getFit(), product.getOccasion(),
 			product.getCareInstructions(), images.stream().map(this::toImageResponse).toList(),
-			variants.stream().map(this::toPublicVariantResponse).toList());
+			variants.stream().map(variant -> toPublicVariantResponse(variant, quotes)).toList());
+	}
+
+	private Map<UUID, com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote>
+			previewPriceQuotes(List<ProductVariant> variants) {
+		Instant now = Instant.now();
+		if (offerService != null) return offerService.priceQuotes(variants, now);
+		return variants.stream().collect(Collectors.toMap(ProductVariant::getId,
+			variant -> new com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote(
+				variant.getPriceKes(), variant.getPriceKes(), false, null)));
 	}
 
 	@Transactional(readOnly = true)
@@ -451,6 +489,15 @@ public class AdminProductService {
 				"The signed-in administrator could not be found."));
 		inventoryAdjustmentRepository.save(new InventoryAdjustment(variant, previousStock, newStock,
 			reason.trim(), actor));
+	}
+
+	private void recordPriceChange(ProductVariant variant, BigDecimal newPrice, UUID actorId) {
+		BigDecimal previousPrice = variant.getPriceKes();
+		if (previousPrice.compareTo(newPrice) == 0) return;
+		UserAccount actor = userAccountRepository.findById(actorId)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+				"The signed-in administrator could not be found."));
+		priceChangeRepository.save(new OperationsPriceChange(variant, previousPrice, newPrice, actor));
 	}
 
 	private Product getProduct(UUID productId) {
@@ -503,10 +550,13 @@ public class AdminProductService {
 			image.getDisplayOrder(), image.getId());
 	}
 
-	private ProductVariantResponse toPublicVariantResponse(ProductVariant variant) {
+	private ProductVariantResponse toPublicVariantResponse(ProductVariant variant,
+			Map<UUID, com.slayedbysharline.backend.operations.service.OperationsOfferService.PriceQuote> quotes) {
+		var quote = quotes.get(variant.getId());
 		return new ProductVariantResponse(variant.getId(), variant.getSku(), variant.getSizeLabel(),
-			variant.getColorName(), variant.getPriceKes(), variant.getStockOnHand(), variant.isActive(),
-			variant.getStockOnHand() > 0, variant.isPreorderEnabled());
+			variant.getColorName(), quote.sellingPriceKes(), variant.getStockOnHand(), variant.isActive(),
+			variant.getStockOnHand() > 0, variant.isPreorderEnabled(), quote.originalPriceKes(),
+			quote.onOffer(), quote.revalidateAfterMs());
 	}
 
 	private AdminProductVariantResponse toVariantResponse(ProductVariant variant) {

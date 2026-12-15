@@ -1,5 +1,5 @@
 ﻿import { useState } from 'react'
-import { useWishlist } from '../../contexts/WishlistProvider'
+import { useWishlist } from '../../contexts/wishlist-context'
 
 export function WishlistButton({
   productId,

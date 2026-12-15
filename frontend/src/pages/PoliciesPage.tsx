@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
 import { PageContainer } from '../components/common/PageContainer'
 
@@ -52,7 +53,12 @@ const policies: Array<{ id: string; title: string; content: ReactNode }> = [
 ]
 
 export function PoliciesPage() {
-  const [openPolicy, setOpenPolicy] = useState<string | null>(null)
+  const location = useLocation()
+  const [manualOpenPolicy, setManualOpenPolicy] = useState<string | null | undefined>(undefined)
+  const hashPolicy = policies.some((policy) => policy.id === location.hash.slice(1))
+    ? location.hash.slice(1)
+    : null
+  const openPolicy = manualOpenPolicy === undefined ? hashPolicy : manualOpenPolicy
   const reduceMotion = useReducedMotion()
 
   return (
@@ -93,14 +99,14 @@ export function PoliciesPage() {
               const triggerId = `policy-trigger-${policy.id}`
 
               return (
-                <article key={policy.id} className="border-b border-sand/70">
+                <article id={policy.id} key={policy.id} className="border-b border-sand/70">
                   <h3>
                     <button
                       id={triggerId}
                       type="button"
                       aria-expanded={expanded}
                       aria-controls={panelId}
-                      onClick={() => setOpenPolicy(expanded ? null : policy.id)}
+                      onClick={() => setManualOpenPolicy(expanded ? null : policy.id)}
                       className="group flex min-h-[4.5rem] w-full items-center gap-4 py-4 text-left focus-visible:outline-mocha sm:min-h-20 sm:py-5"
                     >
                       <span className="w-8 shrink-0 text-xs font-semibold tracking-[0.16em] text-mocha">0{index + 1}</span>

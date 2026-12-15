@@ -33,6 +33,19 @@ export type MatrixRow = {
   existing: AdminProductVariant | undefined
 }
 
+export function hasUnreasonedStockChanges(
+	existingVariants: ReadonlyArray<Pick<AdminProductVariant, 'id' | 'stockOnHand'>>,
+	drafts: ReadonlyArray<{ id: string | null; stockOnHand: number }>,
+) {
+	const existingById = new Map(existingVariants.map((variant) => [variant.id, variant.stockOnHand]))
+	return drafts.some((draft) => {
+		const existingStock = draft.id === null ? undefined : existingById.get(draft.id)
+		return existingStock === undefined
+			? draft.stockOnHand > 0
+			: existingStock !== draft.stockOnHand
+	})
+}
+
 export function variantRows(product: AdminProduct | null, categorySlug: string, sizes: string[], colors: string[]) {
   const footwear = isFootwearCategory(categorySlug)
   const existingByKey = new Map((product?.variants ?? []).map((variant) => [valueKey(variant.sizeLabel, variant.colorName), variant]))

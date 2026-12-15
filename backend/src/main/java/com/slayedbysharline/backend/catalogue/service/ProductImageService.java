@@ -44,7 +44,7 @@ public class ProductImageService {
 
 	@Transactional
 	public ProductImage uploadImage(UUID productId, MultipartFile file, String altText) {
-		Product product = productRepository.findById(productId)
+		Product product = productRepository.findByIdForUpdate(productId)
 				.orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Product not found"));
 
 		List<ProductImage> existing = productImageRepository.findAllByProduct_IdOrderByDisplayOrderAsc(productId);
@@ -89,6 +89,8 @@ public class ProductImageService {
 
 	@Transactional
 	public void deleteImage(UUID productId, UUID imageId) {
+		productRepository.findByIdForUpdate(productId)
+				.orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Product not found"));
 		ProductImage image = productImageRepository.findById(imageId)
 				.orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Image not found"));
 		if (!image.getProduct().getId().equals(productId)) {
@@ -114,6 +116,8 @@ public class ProductImageService {
 
 	@Transactional
 	public void updateOrderAndPrimary(UUID productId, List<UUID> imageIds) {
+		productRepository.findByIdForUpdate(productId)
+				.orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Product not found"));
 		if (imageIds == null || imageIds.isEmpty()) {
 			throw new ResponseStatusException(BAD_REQUEST, "Image order must not be empty");
 		}

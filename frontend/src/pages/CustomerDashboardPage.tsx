@@ -8,7 +8,6 @@ import { getProducts } from '../services/catalogue'
 import type { ProductSummaryResponse } from '../services/catalogue'
 import { getCustomerOrders } from '../services/cart'
 import type { CustomerOrder } from '../services/cart'
-import { getWishlist } from '../services/customer'
 import { requestEmailVerification } from '../services/auth'
 
 const orderStatusLabels: Record<CustomerOrder['status'], string> = {
@@ -29,13 +28,14 @@ export function CustomerDashboardPage() {
   const [featured, setFeatured] = useState<ProductSummaryResponse[]>([])
   const [arrivals, setArrivals] = useState<ProductSummaryResponse[]>([])
   const [orders, setOrders] = useState<CustomerOrder[]>([])
-  const [wishlisted, setWishlisted] = useState<string[]>([])
   const [productsLoading, setProductsLoading] = useState(true)
   const [ordersLoading, setOrdersLoading] = useState(true)
   const [productError, setProductError] = useState('')
   const [ordersError, setOrdersError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
-  const [verificationMessage, setVerificationMessage] = useState('')
+  const [verificationMessage, setVerificationMessage] = useState(() => user?.verificationEmailSent === true
+    ? 'Your account is ready. Check your inbox for the verification link before placing an order.'
+    : '')
   const [verificationError, setVerificationError] = useState('')
   const [verificationBusy, setVerificationBusy] = useState(false)
 
@@ -44,13 +44,11 @@ export function CustomerDashboardPage() {
     Promise.all([
       getProducts(undefined, { featured: true, sort: 'newest' }, controller.signal),
       getProducts(undefined, { newArrival: true, sort: 'newest' }, controller.signal),
-      getWishlist(),
-    ]).then(([featuredPage, arrivalPage, saved]) => {
+    ]).then(([featuredPage, arrivalPage]) => {
       if (controller.signal.aborted) return
       setFeatured(featuredPage.content.slice(0, 4))
       const featuredIds = new Set(featuredPage.content.slice(0, 4).map((product) => product.id))
       setArrivals(arrivalPage.content.filter((product) => !featuredIds.has(product.id)).slice(0, 4))
-      setWishlisted(saved.map((entry) => entry.productId))
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return
       setProductError(error instanceof Error ? error.message : 'We could not load the collection.')
@@ -72,8 +70,6 @@ export function CustomerDashboardPage() {
   const spotlight = featured[0] ?? arrivals[0]
   const firstName = user?.fullName.trim().split(/\s+/)[0]
 
-  const wishlistChanged = (productId: string, saved: boolean) => setWishlisted((current) => saved ? [...new Set([...current, productId])] : current.filter((id) => id !== productId))
-
   return (
     <section className="py-8 sm:py-10">
       <PageContainer>
@@ -81,7 +77,7 @@ export function CustomerDashboardPage() {
           <div><p className="text-[0.62rem] font-semibold uppercase tracking-[0.24em] text-[#806b5b]">Slayed By Sharline · Your edit</p><h2 className="mt-2 font-display text-3xl text-[#38271f] sm:text-4xl">Welcome back{firstName ? `, ${firstName}` : ''}.</h2></div>
           <span className="hidden text-sm text-[#806b5b] sm:block">Fashion that fits your lifestyle.</span>
         </div>
-        {user?.emailVerified !== true && <section className="mb-6 rounded-xl border border-[#e2cda8] bg-[#fffaf0] p-4 sm:flex sm:items-center sm:justify-between sm:gap-4"><div><p className="font-semibold text-[#49372b]">Email verification pending</p><p className="mt-1 text-sm text-[#806b5b]">Verify {user?.email} before placing an order. You can keep browsing and using your account.</p>{verificationMessage&&<p role="status" className="mt-2 text-sm text-emerald-800">{verificationMessage}</p>}{verificationError&&<p role="alert" className="mt-2 text-sm text-red-800">{verificationError}</p>}</div><button type="button" disabled={verificationBusy} onClick={()=>{setVerificationBusy(true);setVerificationError('');setVerificationMessage('');requestEmailVerification().then(()=>setVerificationMessage('If email delivery is configured, a fresh verification link has been sent.')).catch((error:unknown)=>setVerificationError(error instanceof Error?error.message:'We could not send the verification email.')).finally(()=>setVerificationBusy(false))}} className="mt-3 min-h-10 shrink-0 rounded-full bg-[#38271f] px-4 text-sm font-semibold text-[#f8f2e9] disabled:opacity-50 sm:mt-0">{verificationBusy?'Sending…':'Resend verification email'}</button></section>}
+        {user?.emailVerified !== true && <section className="mb-6 rounded-xl border border-[#e2cda8] bg-[#fffaf0] p-4 sm:flex sm:items-center sm:justify-between sm:gap-4"><div><p className="font-semibold text-[#49372b]">Email verification pending</p><p className="mt-1 text-sm text-[#806b5b]">Verify {user?.email} before placing an order. You can keep browsing and using your account.</p>{user?.verificationEmailSent === false&&<p role="status" className="mt-2 text-sm text-[#7a4b18]">Your account was created and you’re signed in, but we couldn’t send the verification email. Request another link below; you do not need to register again.</p>}{verificationMessage&&<p role="status" className="mt-2 text-sm text-emerald-800">{verificationMessage}</p>}{verificationError&&<p role="alert" className="mt-2 text-sm text-red-800">{verificationError}</p>}</div><button type="button" disabled={verificationBusy} onClick={()=>{setVerificationBusy(true);setVerificationError('');setVerificationMessage('');requestEmailVerification().then(()=>setVerificationMessage('A fresh verification email has been sent. Check your inbox for the link.')).catch((error:unknown)=>setVerificationError(error instanceof Error?error.message:'We could not send the verification email.')).finally(()=>setVerificationBusy(false))}} className="mt-3 min-h-10 shrink-0 rounded-full bg-[#38271f] px-4 text-sm font-semibold text-[#f8f2e9] disabled:opacity-50 sm:mt-0">{verificationBusy?'Sending…':'Resend verification email'}</button></section>}
 
         <section className="relative isolate min-h-[19rem] overflow-hidden rounded-2xl border border-[#e7d9ca] bg-[#eee3d5] sm:min-h-[23rem]" aria-label="Shop the SBS collection">
           {spotlight?.primaryImage && <img src={spotlight.primaryImage.location} alt={spotlight.primaryImage.altText} className="absolute inset-0 -z-10 h-full w-full object-cover" />}
@@ -105,8 +101,8 @@ export function CustomerDashboardPage() {
 
         {productError && <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 border border-[#e7d9ca] bg-white p-4 text-sm text-[#665449]"><span>{productError}</span><button type="button" onClick={() => { setProductsLoading(true); setProductError(''); setRetryCount((count) => count + 1) }} className="font-semibold underline">Try again</button></div>}
 
-        <ProductSection title="Chosen for you" eyebrow="The SBS edit" products={featured} loading={productsLoading} empty="Our featured selection is being prepared." wishlisted={wishlisted} onWishlistChanged={wishlistChanged} />
-        <ProductSection title="Just arrived" eyebrow="Fresh from the collection" products={arrivals} loading={productsLoading} empty="New arrivals will appear here as they join the collection." wishlisted={wishlisted} onWishlistChanged={wishlistChanged} />
+        <ProductSection title="Chosen for you" eyebrow="The SBS edit" products={featured} loading={productsLoading} empty="Our featured selection is being prepared." />
+        <ProductSection title="Just arrived" eyebrow="Fresh from the collection" products={arrivals} loading={productsLoading} empty="New arrivals will appear here as they join the collection." />
 
         <section className="mt-10 border-t border-[#e5d8c8] pt-7" aria-labelledby="customer-recent-orders">
           <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-[#806b5b]">Your orders</p><h3 id="customer-recent-orders" className="mt-1 font-display text-2xl text-[#38271f]">A quick order update</h3></div><Link to="/account/orders" className="text-sm font-semibold text-[#604735] underline decoration-[#c6a77b] underline-offset-4">All orders</Link></div>
@@ -119,21 +115,19 @@ export function CustomerDashboardPage() {
 }
 
 function ProductSection({
-  title, eyebrow, products, loading, empty, wishlisted, onWishlistChanged,
+  title, eyebrow, products, loading, empty,
 }: {
   title: string
   eyebrow: string
   products: ProductSummaryResponse[]
   loading: boolean
   empty: string
-  wishlisted: string[]
-  onWishlistChanged: (productId: string, saved: boolean) => void
 }) {
   const headingId = `customer-products-${title.toLowerCase().replaceAll(' ', '-')}`
   return (
     <section className="mt-9" aria-labelledby={headingId}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-[#806b5b]">{eyebrow}</p><h3 id={headingId} className="mt-1 font-display text-2xl text-[#38271f] sm:text-3xl">{title}</h3></div><Link to={title === 'Just arrived' ? '/new-arrivals' : '/shop'} className="text-sm font-semibold text-[#604735] underline decoration-[#c6a77b] underline-offset-4">View more</Link></div>
-      {loading ? <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">{[0,1,2,3].map((item) => <div key={item} aria-hidden="true" className="animate-pulse"><div className="aspect-[4/5] bg-[#eee5da]"/><div className="mt-3 h-3 w-1/3 bg-[#e7d9ca]"/><div className="mt-2 h-5 w-4/5 bg-[#e7d9ca]"/></div>)}</div> : products.length === 0 ? <div className="rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-6 text-sm text-[#806b5b]">{empty}</div> : <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">{products.map((product) => <CustomerProductCard key={product.id} product={product} initialWishlisted={wishlisted.includes(product.id)} onWishlistChanged={onWishlistChanged}/>)}</div>}
+      {loading ? <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">{[0,1,2,3].map((item) => <div key={item} aria-hidden="true" className="animate-pulse"><div className="aspect-[4/5] bg-[#eee5da]"/><div className="mt-3 h-3 w-1/3 bg-[#e7d9ca]"/><div className="mt-2 h-5 w-4/5 bg-[#e7d9ca]"/></div>)}</div> : products.length === 0 ? <div className="rounded-xl border border-[#e7d9ca] bg-[#fffdf9] p-6 text-sm text-[#806b5b]">{empty}</div> : <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4">{products.map((product) => <CustomerProductCard key={product.id} product={product}/>)}</div>}
     </section>
   )
 }

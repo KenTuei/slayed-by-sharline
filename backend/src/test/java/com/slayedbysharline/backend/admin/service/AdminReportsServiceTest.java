@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,8 @@ import com.slayedbysharline.backend.admin.persistence.AdminReportsRepository.Ope
 import com.slayedbysharline.backend.admin.persistence.AdminReportsRepository.PeriodTotals;
 
 class AdminReportsServiceTest {
+
+	private static final UUID TEST_OPERATOR_ID = new UUID(0L, 1L);
 
 	private AdminReportsRepository reportsRepository;
 	private AdminReportsService reportsService;
@@ -51,7 +54,7 @@ class AdminReportsServiceTest {
 		when(reportsRepository.getCustomerActivity(any(), any()))
 			.thenReturn(new CustomerTotals(2, 1));
 		when(reportsRepository.getOperatorActivity(any(), any()))
-			.thenReturn(List.of(new OperatorTotals("Operations Staff", 1)));
+			.thenReturn(List.of(new OperatorTotals(TEST_OPERATOR_ID, "Operations Staff", 1)));
 	}
 
 	@Test
@@ -66,6 +69,8 @@ class AdminReportsServiceTest {
 		assertThat(reports.today().salesValueKes()).isEqualByComparingTo("1000.00");
 		assertThat(reports.grossProfit().missingCostOrderCount()).isEqualTo(1);
 		assertThat(reports.customerActivity().repeatCustomers()).isEqualTo(1);
+		assertThat(reports.operatorActivity().get(0).operatorId())
+			.isEqualTo(TEST_OPERATOR_ID);
 
 		verify(reportsRepository).getPeriodTotals(
 			Instant.parse("2025-01-05T21:00:00Z"),

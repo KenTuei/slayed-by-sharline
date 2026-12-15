@@ -115,17 +115,6 @@ async function request<T>(
 export function getOperationsOrders(): Promise<CustomerOrder[]> {
   return request('/api/operations/orders')
 }
-export function setOperationsOrderDeliveryFee(
-  orderReference: string,
-  deliveryFeeKes: number,
-): Promise<CustomerOrder> {
-  return request(
-    `/api/operations/orders/${encodeURIComponent(orderReference)}/delivery-fee`,
-    'PUT',
-    { deliveryFeeKes },
-  )
-}
-
 export function getOperationsOverview(): Promise<OperationsOverview> {
   return request('/api/operations/overview')
 }

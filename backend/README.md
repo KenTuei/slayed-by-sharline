@@ -43,6 +43,14 @@ Set the same Google OAuth **Web application client ID** in backend `GOOGLE_OAUTH
 
 Google users without an SBS phone number are sent to `/account/complete-profile`. Customers can explicitly link Google from their account profile after signing in with their existing SBS credentials; automatic linking by matching email is rejected.
 
+## Customer authentication
+
+`POST /api/auth/register` accepts `fullName`, `email`, `phoneNumber` and `password` (at least 12 characters). Registration creates a `CUSTOMER` account with an unverified email and attempts to send a single-use verification link that expires after 24 hours. The response reports `verificationEmailSent`; a customer is signed in even when delivery fails and can request another message from their account. Kenyan mobile formats beginning `07`, `01`, `254` or `+254` are normalized to `+254...`. Customers may sign in and browse before verification; placing an order requires a verified email and a valid phone number on the SBS account.
+
+`POST /api/auth/login` accepts `identifier` and `password`. The identifier may be the registered email or a supported Kenyan phone format. Staff continue to sign in using their email address. Passwords and tokens are not stored in browser local storage.
+
+Authentication uses the HttpOnly `SBS-AUTH` cookie and the HttpOnly `SBS-REFRESH` cookie, with CSRF protection on unsafe requests. In production, the `prod` profile sets Secure cookies and defaults to `SameSite=None` for the separate Vercel and Render origins; local development defaults to `SameSite=Lax`. A persisted session renews after activity with a 30-minute idle limit and a 12-hour absolute limit. Configure email delivery with `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM`. Set `APP_AUTH_EMAIL_VERIFICATION_BASE_URL` to override the verification page URL; the `prod` profile defaults to `https://slayed-by-sharline.vercel.app/verify-email` and local development defaults to `http://localhost:5173/verify-email`.
+
 ## Personal Orders request API
 
 `POST /api/personal-orders` accepts a JSON enquiry and stores it in `personal_order_requests`.

@@ -49,6 +49,7 @@ export interface AdminReports {
     repeatCustomers: number
   }
   operatorActivity: Array<{
+    operatorId: string
     operatorName: string
     deliveredOrderCount: number
   }>
@@ -85,6 +86,19 @@ export interface AdminStaffFields {
   fullName: string
   email: string
   password: string
+}
+
+export interface AdminPendingReview {
+  id: string
+  productId: string
+  productSlug: string
+  productName: string
+  orderReference: string
+  rating: number
+  title: string
+  reviewText: string
+  moderationStatus: 'PENDING' | 'APPROVED' | 'REJECTED'
+  createdAt: string
 }
 
 export type AdminProductStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED'
@@ -385,14 +399,14 @@ function parseAdminReports(value: unknown): AdminReports {
     throw new AdminApiError('The reports API returned invalid staff data.')
   }
   const operatorActivity = value.operatorActivity.map((item) => {
-        if (!isRecord(item) || typeof item.operatorName !== 'string') {
+        if (!isRecord(item) || typeof item.operatorId !== 'string' || typeof item.operatorName !== 'string') {
           throw new AdminApiError('The reports API returned invalid staff data.')
         }
         const deliveredOrderCount = readCount(item, 'deliveredOrderCount')
         if (deliveredOrderCount === undefined) {
           throw new AdminApiError('The reports API returned invalid staff data.')
         }
-        return { operatorName: item.operatorName, deliveredOrderCount }
+        return { operatorId: item.operatorId, operatorName: item.operatorName, deliveredOrderCount }
       })
 
   return {
@@ -458,6 +472,21 @@ export async function getAdminReports(): Promise<AdminReports> {
 
 export function getAdminCustomers(): Promise<AdminCustomer[]> {
   return requestJson('/api/admin/customers')
+}
+
+export function getAdminPendingReviews(): Promise<AdminPendingReview[]> {
+  return requestJson('/api/admin/reviews/pending')
+}
+
+export function moderateAdminReview(
+  reviewId: string,
+  status: 'APPROVED' | 'REJECTED',
+): Promise<AdminPendingReview> {
+  return requestJson(
+    `/api/admin/reviews/${encodeURIComponent(reviewId)}/moderation`,
+    'PATCH',
+    { status },
+  )
 }
 
 export function getAdminPersonalOrderRequests(): Promise<AdminPersonalOrderRequest[]> {

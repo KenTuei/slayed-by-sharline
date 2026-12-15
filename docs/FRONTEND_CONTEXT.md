@@ -198,20 +198,22 @@ Nairobi delivery pricing has not been agreed. Checkout displays the backend-calc
 ## 6. Authentication
 
 Pages:
-- Login.
-- Registration.
-- Forgot password.
-- Reset password.
+- Login (email or Kenyan phone number).
+- Registration (email and Kenyan phone number).
+- Email verification.
+- Google phone completion for accounts that need an SBS phone number.
 
 Implemented:
-- Customer registration and sign-in forms with accessible validation and API error feedback.
+- Customer registration and sign-in forms with accessible validation and API error feedback. Registration collects a Kenyan phone number; login accepts email or phone.
+- Registration sends an email-verification link. Customers can browse while verification is pending, but checkout requires verified email and a valid account phone number. The account portal exposes verification status and resend feedback.
+- Google Sign-In is an explicit alternative. A missing phone number routes the customer to profile completion; linking Google to an existing SBS account requires authentication to that account.
 - Authentication context checks `GET /api/auth/me`; browser requests include cookies, and JWTs are never stored in localStorage/sessionStorage or returned to client code.
 - Registration/login/logout requests obtain a CSRF token and send it using the server-provided header name.
 - The backend issues short-lived JWTs in HttpOnly cookies. Role-aware route guards protect `/account`, `/admin` and `/operations`; backend authorization remains authoritative.
 - The public registration form cannot select or submit roles; registration always creates a `CUSTOMER`.
 - The signed-in dashboard layouts provide a CSRF-protected sign-out action.
 
-Not implemented: forgotten-password recovery, customer profile editing, saved addresses and wishlist. All signed-in dashboard roles can change their password by confirming the current password; older JWT sessions are invalidated. The customer order-history list is implemented in Phase 4. Phase 5 adds a customer overview, admin catalogue and inventory management, an order-processing queue, customer directory, Operations staff account creation and roster, and live admin and operations overviews. Operations accounts receive only the `OPERATIONS` role; the admin supplies and securely shares an initial password.
+Not implemented: forgotten-password recovery. Customer profile editing, saved addresses and wishlist are implemented. All signed-in dashboard roles can change their password by confirming the current password; older sessions are invalidated. The customer order-history list is implemented in Phase 4. Phase 5 adds a customer overview, admin catalogue and inventory management, an order-processing queue, customer directory, Operations staff account creation and roster, and live admin and operations overviews. Operations accounts receive only the `OPERATIONS` role; the admin supplies and securely shares an initial password.
 
 ## 7. Customer Dashboard
 
@@ -331,9 +333,9 @@ Phase 2: Storefront and product catalogue
 - Coordinate catalogue interfaces with the backend product, category, image, variant and inventory APIs.
 
 Phase 3: Authentication, users and customer accounts
-- Registration and login, JWT cookie sessions and CSRF protection.
+- Customer registration with Kenyan phone numbers, email verification, email-or-phone login, Google Sign-In and persisted renewable sessions with CSRF protection.
 - Authentication-aware routes and role-aware interfaces, backed by server-side role checks.
-- Customer account profile foundation through the authenticated `/api/auth/me` response. Profile editing and account dashboard features remain future work.
+- Customer profile and address editing through authenticated APIs. Checkout requires a verified email and valid account phone number.
 
 Phase 4: Cart, checkout and order management
 - Product-detail add-to-bag and persisted guest/customer carts.

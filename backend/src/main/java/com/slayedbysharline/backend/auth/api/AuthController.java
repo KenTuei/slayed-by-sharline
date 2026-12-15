@@ -7,10 +7,14 @@ import java.time.Instant;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -26,6 +30,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import com.slayedbysharline.backend.auth.persistence.UserAccountRepository;
 import com.slayedbysharline.backend.auth.service.EmailVerificationService;
+import com.slayedbysharline.backend.auth.service.EmailDeliveryException;
 import com.slayedbysharline.backend.auth.service.GoogleIdentityService;
 
 import com.slayedbysharline.backend.auth.api.ChangePasswordRequest;
@@ -40,6 +45,7 @@ import com.slayedbysharline.backend.auth.service.AuthSessionService;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
+	private static final Logger LOGGER = LoggerFactory.getLogger(AuthController.class);
 
 	private final AuthService authService;
 	private final JwtTokenService jwtTokenService;
@@ -80,19 +86,25 @@ public class AuthController {
 	}
 
 	@PostMapping("/register")
-	public ResponseEntity<AuthUserResponse> register(
+	public ResponseEntity<RegistrationResponse> register(
 			@Valid @RequestBody RegisterRequest request,
 			HttpServletResponse response) {
 		UserAccount account = authService.register(request);
-		try { verificationService.issue(account); } catch (RuntimeException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Your account was created, but verification email could not be sent. Sign in and request another email."); }
+		boolean verificationEmailSent = true;
+		try {
+			verificationService.issue(account);
+		} catch (EmailDeliveryException exception) {
+			verificationEmailSent = false;
+			LOGGER.warn("Customer account {} was created, but verification email delivery failed", account.getId(), exception);
+		}
 		setSessionCookies(response, account, authSessionService.create(account));
 		return ResponseEntity.status(HttpStatus.CREATED)
 			.cacheControl(CacheControl.noStore())
-			.body(AuthUserResponse.from(account));
+			.body(RegistrationResponse.from(account, verificationEmailSent));
 	}
 
 	@PostMapping("/email-verification/confirm")
-	public ResponseEntity<Void> confirmEmail(@RequestBody VerificationRequest request) {
+	public ResponseEntity<Void> confirmEmail(@Valid @RequestBody VerificationRequest request) {
 		try { verificationService.confirm(request.token()); return ResponseEntity.noContent().build(); }
 		catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage()); }
 	}
@@ -103,9 +115,9 @@ public class AuthController {
 		if (!account.isEmailVerified()) verificationService.issue(account);
 		return ResponseEntity.noContent().build();
 	}
-	public record VerificationRequest(String token) {}
-	public record GoogleCredentialRequest(String credential) {}
-	public record PhoneCompletionRequest(String phoneNumber) {}
+	public record VerificationRequest(@NotBlank @Size(max = 200) String token) {}
+	public record GoogleCredentialRequest(@NotBlank @Size(max = 8192) String credential) {}
+	public record PhoneCompletionRequest(@NotBlank @Size(max = 20) String phoneNumber) {}
 
 	@PostMapping("/google")
 	public ResponseEntity<AuthUserResponse> googleLogin(@Valid @RequestBody GoogleCredentialRequest request, HttpServletResponse response) {

@@ -5,6 +5,7 @@ import { PromotionPrice } from '../components/storefront/PromotionPrice'
 import { AnimatedTabs } from '../components/ui/AnimatedTabs'
 import { GlareCard } from '../components/ui/GlareCard'
 import { StatefulButton } from '../components/ui/StatefulButton'
+import { parseQuantityInput } from './quantity-input'
 import { StickyScrollReveal } from '../components/ui/StickyScrollReveal'
 import { useCart } from '../hooks/useCart'
 import { usePromotionRevalidation } from '../hooks/usePromotionRevalidation'
@@ -77,17 +78,18 @@ function ProductDetails({ slug, adminPreview }: { slug: string; adminPreview: bo
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
   const [selectedTab, setSelectedTab] = useState('story')
   const [retryCount, setRetryCount] = useState(0)
-  const [quantity, setQuantity] = useState(1)
+  const [quantityDraft, setQuantityDraft] = useState('1')
+  const quantity = parseQuantityInput(quantityDraft)
   const [isAdding, setIsAdding] = useState(false)
   const [cartMessage, setCartMessage] = useState('')
   const [cartError, setCartError] = useState('')
   const { addItem, isLoading: cartLoading } = useCart()
   usePromotionRevalidation(
-    state.status === 'success' && !adminPreview
+    state.status === 'success'
       ? [state.product.product.promotionRevalidateAfterMs]
       : [],
     () => setRetryCount((count) => count + 1),
-    state.status === 'success' && !adminPreview,
+    state.status === 'success',
   )
 
   useEffect(() => {
@@ -174,7 +176,7 @@ function ProductDetails({ slug, adminPreview }: { slug: string; adminPreview: bo
     selectedVariant ? isProductVariantOrderable(selectedVariant) : false
 
   const handleAddToBag = async () => {
-    if (!selectedVariant || !isAvailable) return
+    if (!selectedVariant || !isAvailable || quantity === null) return
     setIsAdding(true)
     setCartMessage('')
     setCartError('')
@@ -267,17 +269,17 @@ function ProductDetails({ slug, adminPreview }: { slug: string; adminPreview: bo
               {selectedVariant ? (
                 <PromotionPrice
                   priceKes={selectedVariant.priceKes}
-                  originalPriceKes={adminPreview ? selectedVariant.priceKes : selectedVariant.originalPriceKes}
-                  onOffer={!adminPreview && selectedVariant.onOffer}
+                  originalPriceKes={selectedVariant.originalPriceKes}
+                  onOffer={selectedVariant.onOffer}
                   formatPrice={formatKes}
                 />
               ) : (
                 <PromotionPrice
                   prefix="From"
                   priceKes={product.product.priceFromKes}
-                  originalPriceKes={adminPreview ? product.product.priceFromKes : product.product.priceFromOriginalKes}
-                  onOffer={!adminPreview && product.product.priceFromOnOffer}
-                  selectedOptionsOnOffer={!adminPreview && product.product.hasPromotionalVariants && !product.product.priceFromOnOffer}
+                  originalPriceKes={product.product.priceFromOriginalKes}
+                  onOffer={product.product.priceFromOnOffer}
+                  selectedOptionsOnOffer={product.product.hasPromotionalVariants && !product.product.priceFromOnOffer}
                   formatPrice={formatKes}
                 />
               )}
@@ -344,19 +346,17 @@ function ProductDetails({ slug, adminPreview }: { slug: string; adminPreview: bo
                   type="number"
                   min={1}
                   max={99}
-                  value={quantity}
+                  value={quantityDraft}
                   onChange={(event) => {
-                    const nextQuantity = Number(event.currentTarget.value)
-                    if (Number.isInteger(nextQuantity) && nextQuantity >= 1 && nextQuantity <= 99) {
-                      setQuantity(nextQuantity)
-                    }
+                    const value = event.currentTarget.value
+                    setQuantityDraft(value)
                   }}
                   className="ml-4 w-20 border border-sand/70 bg-white px-3 py-2 text-sm text-brown"
                 />
                 <StatefulButton
                   type="button"
                   onClick={() => void handleAddToBag()}
-                  disabled={adminPreview || !isAvailable || cartLoading}
+                  disabled={adminPreview || !isAvailable || cartLoading || quantity === null}
                   loading={isAdding}
                   loadingLabel="Adding to bag…"
                   className="mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-brown px-6 py-3 text-sm font-semibold text-cream hover:bg-mocha"
