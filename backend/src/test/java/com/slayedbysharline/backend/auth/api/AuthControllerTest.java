@@ -52,6 +52,8 @@ import com.slayedbysharline.backend.config.SecurityConfiguration;
 @Import({SecurityConfiguration.class, AuthExceptionHandler.class})
 class AuthControllerTest {
 
+	private static final UUID TEST_ACCOUNT_ID = new UUID(0L, 1L);
+
 	@Autowired
 	private MockMvc mockMvc;
 
@@ -105,7 +107,7 @@ class AuthControllerTest {
 	@Test
 	void phoneCompletionUsesFieldSpecificValidation() throws Exception {
 		mockMvc.perform(post("/api/auth/phone")
-				.with(jwt().jwt(token -> token.subject("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841")).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+				.with(jwt().jwt(token -> token.subject(TEST_ACCOUNT_ID.toString())).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
 				.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"phoneNumber\":\"\"}"))
@@ -119,7 +121,7 @@ class AuthControllerTest {
 		when(googleIdentityService.completePhone(any(), eq("123")))
 			.thenThrow(new PhoneNumberException(HttpStatus.BAD_REQUEST, "Enter a valid Kenyan phone number."));
 		mockMvc.perform(post("/api/auth/phone")
-				.with(jwt().jwt(token -> token.subject("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841")).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+				.with(jwt().jwt(token -> token.subject(TEST_ACCOUNT_ID.toString())).authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
 				.with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"phoneNumber\":\"123\"}"))
@@ -171,7 +173,7 @@ class AuthControllerTest {
 					}
 					"""))
 			.andExpect(status().isCreated())
-			.andExpect(jsonPath("$.id").value("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841"))
+			.andExpect(jsonPath("$.id").value(TEST_ACCOUNT_ID.toString()))
 			.andExpect(jsonPath("$.roles[0]").value("CUSTOMER"))
 			.andExpect(jsonPath("$.token").doesNotExist())
 			.andExpect(header().string("Set-Cookie", containsString("HttpOnly")));
@@ -271,7 +273,7 @@ class AuthControllerTest {
 
 	private UserAccount mockAccount() {
 		UserAccount account = mock(UserAccount.class);
-		when(account.getId()).thenReturn(UUID.fromString("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841"));
+		when(account.getId()).thenReturn(TEST_ACCOUNT_ID);
 		when(account.getFullName()).thenReturn("Amina Customer");
 		when(account.getEmail()).thenReturn("amina@example.com");
 		when(account.getRoles()).thenReturn(Set.of(UserRole.CUSTOMER));

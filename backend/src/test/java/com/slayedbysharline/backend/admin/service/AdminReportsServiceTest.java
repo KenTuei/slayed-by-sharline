@@ -26,6 +26,8 @@ import com.slayedbysharline.backend.admin.persistence.AdminReportsRepository.Per
 
 class AdminReportsServiceTest {
 
+	private static final UUID TEST_OPERATOR_ID = new UUID(0L, 1L);
+
 	private AdminReportsRepository reportsRepository;
 	private AdminReportsService reportsService;
 
@@ -52,7 +54,7 @@ class AdminReportsServiceTest {
 		when(reportsRepository.getCustomerActivity(any(), any()))
 			.thenReturn(new CustomerTotals(2, 1));
 		when(reportsRepository.getOperatorActivity(any(), any()))
-			.thenReturn(List.of(new OperatorTotals(UUID.fromString("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841"), "Operations Staff", 1)));
+			.thenReturn(List.of(new OperatorTotals(TEST_OPERATOR_ID, "Operations Staff", 1)));
 	}
 
 	@Test
@@ -68,7 +70,7 @@ class AdminReportsServiceTest {
 		assertThat(reports.grossProfit().missingCostOrderCount()).isEqualTo(1);
 		assertThat(reports.customerActivity().repeatCustomers()).isEqualTo(1);
 		assertThat(reports.operatorActivity().get(0).operatorId())
-			.isEqualTo(UUID.fromString("9e3b2fb0-2da6-40df-a2a5-a6d196ce9841"));
+			.isEqualTo(TEST_OPERATOR_ID);
 
 		verify(reportsRepository).getPeriodTotals(
 			Instant.parse("2025-01-05T21:00:00Z"),
